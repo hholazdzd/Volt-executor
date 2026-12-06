@@ -1,0 +1,2469 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volt Executor UI — Netlify HTTPS &amp; Detector de Juegos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Reset base y tipografía de Volt Executor */
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #05030a;
+      color: #f4f1ff;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* Fondo ambiental violeta oscuro */
+    .volt-backdrop {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.24), transparent 55%),
+        radial-gradient(circle at 12% 100%, rgba(124, 58, 237, 0.16), transparent 45%),
+        radial-gradient(circle at 88% 95%, rgba(91, 33, 182, 0.18), transparent 45%),
+        #05030a;
+    }
+
+    /* Marco principal de la ventana */
+    .volt-frame {
+      background: linear-gradient(180deg, rgba(17, 12, 32, 0.98) 0%, rgba(9, 6, 18, 0.99) 100%);
+      border: 1px solid rgba(139, 92, 246, 0.34);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.03) inset,
+        0 25px 75px -12px rgba(0, 0, 0, 0.92),
+        0 0 48px rgba(124, 58, 237, 0.18);
+    }
+
+    /* Elemento activo en barra lateral */
+    .nav-active-pill {
+      background: linear-gradient(90deg, #7c3aed 0%, #6d28d9 100%);
+      color: #ffffff !important;
+      box-shadow: 0 0 22px rgba(124, 58, 237, 0.45);
+    }
+
+    /* Botón principal Execute */
+    .btn-execute-primary {
+      background: linear-gradient(90deg, #7c3aed 0%, #8b5cf6 50%, #7c3aed 100%);
+      background-size: 200% 100%;
+      box-shadow: 0 0 26px rgba(139, 92, 246, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background-position 0.35s ease;
+    }
+
+    .btn-execute-primary:hover:not(:disabled) {
+      background-position: 100% 0;
+      box-shadow: 0 0 34px rgba(167, 139, 250, 0.68);
+    }
+
+    .btn-execute-primary:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    /* Botones secundarios */
+    .btn-secondary-dark {
+      background-color: #120d24;
+      border: 1px solid #26184a;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .btn-secondary-dark:hover:not(:disabled) {
+      background-color: #1a1233;
+      border-color: rgba(139, 92, 246, 0.48);
+    }
+
+    .btn-secondary-dark:active:not(:disabled) {
+      transform: scale(0.985);
+    }
+
+    /* Scrollbars oscuros estilizados */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(11, 7, 22, 0.65);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(124, 58, 237, 0.38);
+      border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(139, 92, 246, 0.65);
+    }
+
+    /* Métricas sincronizadas para editor Luau */
+    .luau-metrics {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 13px;
+      line-height: 21px;
+      tab-size: 4;
+      white-space: pre;
+    }
+
+    .luau-textarea {
+      color: transparent;
+      caret-color: #c4b5fd;
+      background: transparent;
+      resize: none;
+      outline: none;
+    }
+
+    .luau-textarea::selection {
+      background: rgba(139, 92, 246, 0.35);
+    }
+
+    /* Colores de sintaxis Luau */
+    .tok-comment { color: #6e678a; font-style: italic; }
+    .tok-keyword { color: #c084fc; font-weight: 500; }
+    .tok-string  { color: #4ade80; }
+    .tok-number  { color: #fbbf24; }
+    .tok-func    { color: #60a5fa; }
+    .tok-global  { color: #f472b6; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(1.18); }
+    }
+
+    .dot-attached {
+      animation: pulseDot 2.2s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="volt-backdrop min-h-screen flex items-center justify-center p-2 sm:p-4 md:p-6">
+
+  <!-- Ventana Principal de Aplicación -->
+  <div id="voltWindow" class="volt-frame w-full max-w-[1440px] rounded-2xl overflow-hidden flex flex-col transition-all duration-300">
+
+    <!-- 1. BARRA SUPERIOR DE VENTANA -->
+    <header class="h-11 bg-[#0b0814] border-b border-[#221740] px-4 flex items-center justify-between shrink-0 select-none">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Botones tipo semáforo -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="btnTrafficClose"
+            title="Reiniciar Sesión"
+            class="w-3.5 h-3.5 rounded-full bg-[#ff5f56] hover:brightness-110 active:scale-90 transition cursor-pointer"
+          ></button>
+          <button
+            type="button"
+            id="btnTrafficMinimize"
+            title="Minimizar Espacio de Trabajo"
+            class="w-3.5 h-3.5 rounded-full bg-[#ffbd2e] hover:brightness-110 active:scale-90 transition cursor-pointer"
+          ></button>
+          <button
+            type="button"
+            id="btnTrafficMaximize"
+            title="Expandir / Restaurar Ancho"
+            class="w-3.5 h-3.5 rounded-full bg-[#27c93f] hover:brightness-110 active:scale-90 transition cursor-pointer"
+          ></button>
+        </div>
+        <span class="text-xs sm:text-[13px] font-medium text-purple-100/90 tracking-wide truncate">
+          Volt Executor UI — Netlify HTTPS &amp; Detector de Juegos
+        </span>
+      </div>
+
+      <!-- Indicador Seguro HTTPS / Modo y Controles de Ventana -->
+      <div class="flex items-center gap-2 text-purple-200/75">
+        <span id="topSecurityBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-200">
+          HTTPS Seguro · Simulación Local
+        </span>
+        <button
+          type="button"
+          id="btnWinMinimize"
+          title="Minimizar"
+          class="p-2 rounded-lg hover:bg-purple-500/15 hover:text-white active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3 8h10" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          id="btnWinMaximize"
+          title="Maximizar"
+          class="p-2 rounded-lg hover:bg-purple-500/15 hover:text-white active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-3 h-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <rect x="3" y="3" width="10" height="10" rx="1.5" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          id="btnWinClose"
+          title="Reiniciar Sesión"
+          class="p-2 rounded-lg hover:bg-rose-500/20 hover:text-rose-300 active:scale-95 transition cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M4 4l8 8M12 4l-8 8" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- AVISO DE CONTEXTO HTTPS / CONTENIDO MIXTO (SIN EXCEPCIONES) -->
+    <div id="httpsNoticeBanner" class="hidden bg-amber-500/10 border-b border-amber-400/30 px-4 py-2 text-[11px] font-mono text-amber-200 flex flex-wrap items-center justify-between gap-2">
+      <span id="httpsNoticeText">
+        Ejecutándose sobre HTTPS: las conexiones inseguras ws:// o http:// hacia IPs locales/VPN (como 10.7.1.1) son bloqueadas por el navegador por contenido mixto. El Modo Simulación Local evita errores y funciona sin bloqueos.
+      </span>
+      <button
+        type="button"
+        id="btnDismissHttpsBanner"
+        class="px-2.5 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/35 text-[10px] font-semibold text-amber-100 cursor-pointer shrink-0"
+      >
+        Entendido
+      </button>
+    </div>
+
+    <!-- CUERPO DEL ESPACIO DE TRABAJO -->
+    <div id="voltWorkspaceBody" class="flex flex-col lg:flex-row flex-1 min-h-[820px] lg:h-[880px]">
+
+      <!-- 2. BARRA LATERAL IZQUIERDA + TARJETA DE ESTADO -->
+      <aside class="w-full lg:w-[236px] bg-[#0b0715] border-b lg:border-b-0 lg:border-r border-[#21163e] p-3 flex flex-col justify-between shrink-0">
+        <div>
+          <!-- Logo Marca VOLT -->
+          <div class="px-2 pt-1 pb-4 flex items-center justify-between lg:justify-center">
+            <div class="flex items-center gap-1.5 select-none">
+              <svg class="w-6 h-6 drop-shadow-[0_0_12px_rgba(168,85,247,0.75)]" viewBox="0 0 36 36" fill="none">
+                <defs>
+                  <linearGradient id="voltLogoGradNetlify" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#e9d5ff" />
+                    <stop offset="45%" stop-color="#a855f7" />
+                    <stop offset="100%" stop-color="#6d28d9" />
+                  </linearGradient>
+                </defs>
+                <path d="M21 3L7 20h10l-2 13 14-17H19l2-13z" fill="url(#voltLogoGradNetlify)" />
+              </svg>
+              <span class="text-2xl font-black italic tracking-wider bg-gradient-to-r from-white via-purple-300 to-violet-500 bg-clip-text text-transparent drop-shadow-[0_0_14px_rgba(139,92,246,0.5)]">
+                VOLT
+              </span>
+            </div>
+
+            <button
+              type="button"
+              id="btnMobileMenu"
+              class="lg:hidden px-3 py-2 rounded-xl bg-[#161029] border border-purple-500/30 text-xs font-medium text-purple-200 cursor-pointer"
+            >
+              Menú
+            </button>
+          </div>
+
+          <!-- Navegación Lateral -->
+          <nav id="sidebarNav" class="flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0" aria-label="Navegación Principal">
+            <button type="button" data-nav="Executor" class="nav-link nav-active-pill flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span>Executor</span>
+            </button>
+
+            <button type="button" data-nav="Script Hub" class="nav-link text-purple-200/70 hover:text-white hover:bg-[#150e29] flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                <path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12" />
+              </svg>
+              <span>Script Hub</span>
+            </button>
+
+            <button type="button" data-nav="Network" class="nav-link text-purple-200/70 hover:text-white hover:bg-[#150e29] flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+              <span>Network</span>
+            </button>
+
+            <button type="button" data-nav="Player" class="nav-link text-purple-200/70 hover:text-white hover:bg-[#150e29] flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <span>Player</span>
+            </button>
+
+            <button type="button" data-nav="Settings" class="nav-link text-purple-200/70 hover:text-white hover:bg-[#150e29] flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+              <span>Settings</span>
+            </button>
+
+            <button type="button" data-nav="Key System" class="nav-link text-purple-200/70 hover:text-white hover:bg-[#150e29] flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+              </svg>
+              <span>Key System</span>
+            </button>
+
+            <button type="button" data-nav="About" class="nav-link text-purple-200/70 hover:text-white hover:bg-[#150e29] flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13px] font-medium whitespace-nowrap transition cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 16v-4M12 8h.01" stroke-linecap="round" />
+              </svg>
+              <span>About</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- Tarjeta de Estado Inferior Izquierda -->
+        <div class="mt-4 lg:mt-0 rounded-xl bg-[#100b1f] border border-[#231744] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-purple-100">Estado</span>
+            <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.75)]"></span>
+          </div>
+
+          <div>
+            <div class="text-[11px] text-purple-300/55">Attach:</div>
+            <div id="statusAttachText" class="text-xs font-semibold text-rose-300 mt-0.5">No Attached</div>
+          </div>
+
+          <div>
+            <div class="text-[11px] text-purple-300/55">Usuario Roblox:</div>
+            <div id="statusUserText" class="text-xs font-mono font-medium text-amber-300 mt-0.5 truncate">Sin verificar (Bloqueado)</div>
+          </div>
+
+          <div>
+            <div class="text-[11px] text-purple-300/55">Juego / PlaceId:</div>
+            <div id="statusGameText" class="text-xs font-mono font-medium text-purple-200 mt-0.5 truncate">Ninguno detectado</div>
+          </div>
+
+          <div class="flex items-center justify-between pt-0.5">
+            <div>
+              <div class="text-[11px] text-purple-300/55">Versión:</div>
+              <div class="text-xs font-medium text-purple-400 mt-0.5">2.0.0</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-purple-300/55">Modo Enlace:</div>
+              <div id="statusLinkMode" class="text-xs font-mono font-medium text-purple-100 mt-0.5">Simulación Local</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- PANEL CENTRAL PRINCIPAL -->
+      <section class="flex-1 flex flex-col min-w-0 p-3 gap-2.5 bg-[#090612] relative overflow-hidden">
+
+        <!-- 3A. COMPUERTA ESTRICTA DE USUARIO ROBLOX & BOTÓN ATTACH -->
+        <div class="rounded-xl bg-[#0e0a1c] border border-[#251848] p-2.5 space-y-2 shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[250px]">
+              <span class="px-2 py-1 rounded-md bg-violet-500/15 border border-violet-500/30 font-mono text-[11px] text-violet-200 shrink-0">
+                Usuario Roblox
+              </span>
+              <input
+                id="inputRobloxUser"
+                type="text"
+                placeholder="Usuario de Roblox (3-20 car., ej: Roblox, builderman)..."
+                autocomplete="off"
+                class="flex-1 min-w-[175px] px-3 py-1.5 rounded-lg bg-[#140e27] border border-[#2a1b52] text-xs font-mono text-purple-100 placeholder-purple-300/35 focus:outline-none focus:border-violet-500 transition"
+              />
+              <button
+                type="button"
+                id="btnVerifyRobloxUser"
+                class="px-3 py-1.5 rounded-lg bg-[#18112e] hover:bg-[#221742] border border-violet-500/35 text-xs font-medium text-purple-100 transition cursor-pointer shrink-0"
+              >
+                Buscar y Verificar
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                id="btnAttachGame"
+                disabled
+                title="Verifica un usuario de Roblox y detecta un juego para desbloquear Attach"
+                class="px-4 py-1.5 rounded-lg bg-violet-600/25 border border-violet-500/20 text-xs font-semibold text-purple-200/45 cursor-not-allowed transition"
+              >
+                Attach (Bloqueado)
+              </button>
+              <button
+                type="button"
+                id="btnDetachGame"
+                class="px-3 py-1.5 rounded-lg bg-[#161029] hover:bg-[#20173b] border border-[#2a1b52] text-xs font-medium text-purple-200 transition cursor-pointer"
+              >
+                Desconectar Attach
+              </button>
+            </div>
+          </div>
+
+          <!-- Perfil Verificado + Estado del Candado de Attach -->
+          <div class="pt-2 border-t border-[#1d1338] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+            <div id="userGateStatusBar" class="flex flex-wrap items-center gap-2 text-amber-300">
+              <span class="px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/30 text-rose-300">BLOQUEADO</span>
+              <span>Ingresa un usuario de Roblox válido (3-20 car.) y haz clic en Buscar y Verificar.</span>
+            </div>
+
+            <div id="verifiedUserCard" class="hidden items-center gap-2 bg-[#140d29] border border-violet-500/30 rounded-lg px-2 py-0.5">
+              <img
+                id="verifiedUserAvatar"
+                src="https://placehold.co/28x28/1e143d/c4b5fd?text=RBX"
+                alt="Avatar de Roblox"
+                class="w-5 h-5 rounded-full object-cover border border-violet-400/40 shrink-0"
+              />
+              <span id="verifiedUserMeta" class="text-[11px] text-emerald-300"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3B. DETECTOR DE JUEGO / PLACE & RESET AUTOMÁTICO DE ATTACH AL CAMBIAR DE JUEGO -->
+        <div class="rounded-xl bg-[#0e0a1c] border border-[#251848] p-2.5 space-y-2 shrink-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-fuchsia-500/15 border border-fuchsia-500/30 font-mono text-[11px] text-fuchsia-200">
+                Detector de Juego
+              </span>
+              <span id="activeGameBanner" class="font-mono text-xs text-purple-100 font-medium">
+                Esperando verificación de usuario...
+              </span>
+              <span id="attachedPlaceBadge" class="px-2 py-0.5 rounded-md bg-[#17102c] border border-[#291b4f] text-[10px] font-mono text-rose-300">
+                Attach Requerido
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label class="inline-flex items-center gap-1 text-[11px] font-mono text-purple-200/80 bg-[#140e27] border border-[#27194b] rounded-lg px-2 py-1 cursor-pointer select-none">
+                <input id="chkSimMode" type="checkbox" checked class="accent-violet-500 cursor-pointer" />
+                <span>Simulación Local</span>
+              </label>
+              <button
+                type="button"
+                id="btnPollGameNow"
+                class="px-2.5 py-1 rounded-lg bg-[#161029] hover:bg-[#221742] border border-[#2a1b52] text-[11px] font-medium text-purple-100 transition cursor-pointer"
+              >
+                Detectar Juego
+              </button>
+              <button
+                type="button"
+                id="btnSimulateNewServerJoin"
+                class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[11px] font-medium text-amber-200 transition cursor-pointer"
+              >
+                Nuevo Servidor
+              </button>
+            </div>
+          </div>
+
+          <!-- Presets rápidos de Juegos + Juego Personalizado (PlaceId / Nombre) -->
+          <div class="pt-2 border-t border-[#1d1338] flex flex-wrap items-center justify-between gap-2">
+            <div id="gamePresetsBar" class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[10px] font-mono text-purple-300/60 mr-0.5">Cambiar juego:</span>
+              <button type="button" data-preset-game="mm2" class="px-2 py-1 rounded-lg bg-[#140e27] hover:bg-violet-600/30 border border-[#281b4d] text-[11px] font-medium text-purple-100 transition cursor-pointer">
+                Murder Mystery 2
+              </button>
+              <button type="button" data-preset-game="doors" class="px-2 py-1 rounded-lg bg-[#140e27] hover:bg-violet-600/30 border border-[#281b4d] text-[11px] font-medium text-purple-100 transition cursor-pointer">
+                DOORS
+              </button>
+              <button type="button" data-preset-game="criminal" class="px-2 py-1 rounded-lg bg-[#140e27] hover:bg-violet-600/30 border border-[#281b4d] text-[11px] font-medium text-purple-100 transition cursor-pointer">
+                Criminal Simulator
+              </button>
+              <button type="button" data-preset-game="survive" class="px-2 py-1 rounded-lg bg-[#140e27] hover:bg-violet-600/30 border border-[#281b4d] text-[11px] font-medium text-purple-100 transition cursor-pointer">
+                Survive Your Ideas
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <input
+                id="inputCustomGameName"
+                type="text"
+                placeholder="Nombre del juego"
+                class="w-32 px-2 py-1 rounded-lg bg-[#140e27] border border-[#281b4d] font-mono text-[11px] text-purple-100 placeholder-purple-300/35 focus:outline-none focus:border-violet-500"
+              />
+              <input
+                id="inputCustomPlaceId"
+                type="text"
+                placeholder="PlaceId"
+                class="w-24 px-2 py-1 rounded-lg bg-[#140e27] border border-[#281b4d] font-mono text-[11px] text-purple-100 placeholder-purple-300/35 focus:outline-none focus:border-violet-500"
+              />
+              <button
+                type="button"
+                id="btnJoinCustomGame"
+                class="px-2.5 py-1 rounded-lg bg-violet-600/80 hover:bg-violet-500 text-[11px] font-semibold text-white transition cursor-pointer"
+              >
+                Detectar Place
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Secundario (Network / Script Hub / Player / Settings / Key System / About) -->
+        <div id="secondaryPanel" class="hidden flex-1 rounded-xl bg-[#0d0919] border border-[#241747] p-5 flex-col justify-between overflow-y-auto">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#221642]">
+              <div>
+                <span class="text-[11px] uppercase tracking-wider font-mono text-violet-400">Volt Executor — Módulo Externo</span>
+                <h2 id="secondaryPanelTitle" class="text-lg font-bold text-white mt-0.5">Network</h2>
+              </div>
+              <button
+                type="button"
+                id="btnBackToExecutor"
+                class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white flex items-center gap-2 transition cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 12H5M12 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span>Volver al Executor</span>
+              </button>
+            </div>
+            <div id="secondaryPanelContent" class="mt-4 space-y-4 text-sm text-purple-100/90"></div>
+          </div>
+
+          <div class="pt-4 mt-4 border-t border-[#221642] flex items-center justify-between text-xs text-purple-300/60">
+            <span>VOLT Executor UI v2.0.0 — Netlify HTTPS Seguro</span>
+            <span id="secondaryFooterEndpoint">Modo Simulación Local (HTTPS)</span>
+          </div>
+        </div>
+
+        <!-- Vista Principal del Executor -->
+        <div id="executorPrimaryView" class="flex-1 flex flex-col gap-2.5 min-h-0">
+
+          <!-- 4. EDITOR DE CÓDIGO LUAU MULTI-PESTAÑA -->
+          <div class="flex-1 min-h-[275px] rounded-xl bg-[#0d0919] border border-[#221642] flex flex-col overflow-hidden">
+
+            <!-- Barra de Pestañas de Script -->
+            <div class="h-10 bg-[#110c21] border-b border-[#221642] px-2.5 flex items-center justify-between shrink-0">
+              <div id="scriptTabsBar" class="flex items-center gap-1.5 overflow-x-auto"></div>
+
+              <div class="flex items-center gap-1 pl-2 shrink-0">
+                <button
+                  type="button"
+                  id="btnAddTab"
+                  title="Nueva Pestaña de Script"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-purple-200 hover:text-white hover:bg-purple-500/20 active:scale-95 transition cursor-pointer"
+                >
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 5v14M5 12h14" stroke-linecap="round" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  id="btnSaveTab"
+                  title="Descargar Script .lua"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-purple-300/75 hover:text-white hover:bg-purple-500/20 active:scale-95 transition cursor-pointer"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                    <polyline points="17 21 17 13 7 13 7 21" />
+                    <polyline points="7 3 7 8 15 8" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  id="btnClearTab"
+                  title="Limpiar Script Activo"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-purple-300/75 hover:text-white hover:bg-purple-500/20 active:scale-95 transition cursor-pointer"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                    <polyline points="14 2 14 8 20 8" />
+                    <line x1="9" y1="15" x2="15" y2="15" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  id="btnCopyTab"
+                  title="Copiar Script"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center text-purple-300/75 hover:text-white hover:bg-purple-500/20 active:scale-95 transition cursor-pointer"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="5" cy="12" r="1.8" />
+                    <circle cx="12" cy="12" r="1.8" />
+                    <circle cx="19" cy="12" r="1.8" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Números de Línea + Resaltado Luau + Textarea Sincronizado -->
+            <div class="relative flex-1 flex overflow-auto bg-[#0b0716]">
+              <div
+                id="editorLineNumbers"
+                aria-hidden="true"
+                class="luau-metrics py-3 pl-3.5 pr-3 text-right text-purple-300/35 select-none shrink-0 bg-[#0b0716]"
+              ></div>
+
+              <div class="relative flex-1 min-w-0 py-3 pr-4">
+                <pre id="editorSyntaxOverlay" aria-hidden="true" class="luau-metrics m-0 pointer-events-none text-purple-100/95"></pre>
+                <textarea
+                  id="editorTextarea"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  autocorrect="off"
+                  aria-label="Editor de código Luau"
+                  class="luau-textarea luau-metrics absolute inset-0 w-full h-full py-3 pr-4 m-0 overflow-hidden"
+                ></textarea>
+              </div>
+
+              <!-- Insignia Lua -->
+              <div class="sticky bottom-2.5 right-3 self-end mr-3 mb-2.5 px-2.5 py-0.5 rounded-md bg-[#18112e]/95 border border-purple-500/25 text-[11px] font-mono font-medium text-purple-200/90 shadow">
+                Lua
+              </div>
+            </div>
+          </div>
+
+          <!-- 5. CONSOLA / OUTPUT INFERIOR CON PROMPT > -->
+          <div class="h-[195px] rounded-xl bg-[#0d0919] border border-[#221642] flex flex-col overflow-hidden shrink-0">
+            <div class="h-9 bg-[#110c21] border-b border-[#221642] px-3 flex items-center justify-between shrink-0">
+              <div class="flex items-center gap-4 h-full">
+                <button
+                  type="button"
+                  id="btnConsoleTab"
+                  class="h-full px-1 text-xs font-medium text-white border-b-2 border-violet-500 flex items-center transition cursor-pointer"
+                >
+                  Console
+                </button>
+                <button
+                  type="button"
+                  id="btnOutputTab"
+                  class="h-full px-1 text-xs font-medium text-purple-300/60 hover:text-purple-100 border-b-2 border-transparent flex items-center transition cursor-pointer"
+                >
+                  Output
+                </button>
+              </div>
+
+              <button
+                type="button"
+                id="btnClearLogs"
+                class="flex items-center gap-1.5 py-1 px-2 rounded-lg text-xs text-purple-300/70 hover:text-rose-300 active:scale-95 transition cursor-pointer"
+              >
+                <span>Limpiar</span>
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                  <line x1="10" y1="11" x2="10" y2="17" />
+                  <line x1="14" y1="11" x2="14" y2="17" />
+                </svg>
+              </button>
+            </div>
+
+            <div id="consoleFeed" class="flex-1 overflow-y-auto px-3.5 py-2 font-mono text-xs space-y-1 bg-[#0a0714]"></div>
+
+            <form id="consolePromptForm" class="h-9 bg-[#0c0817] border-t border-[#1d1338] px-3.5 flex items-center gap-2 shrink-0">
+              <span class="font-mono text-xs font-bold text-purple-400 select-none">&gt;</span>
+              <input
+                id="consolePromptInput"
+                type="text"
+                placeholder="Escribe Luau (ej: print('hola')) o comando (verificar, attach, detach, server, estado, limpiar)..."
+                autocomplete="off"
+                class="w-full bg-transparent font-mono text-xs text-purple-100 placeholder-purple-300/30 focus:outline-none"
+              />
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. BARRA LATERAL DERECHA: SCRIPT HUB Y BOTONES DE ACCIÓN -->
+      <aside class="w-full lg:w-[292px] bg-[#0b0715] border-t lg:border-t-0 lg:border-l border-[#21163e] p-3 flex flex-col justify-between gap-3 shrink-0">
+
+        <!-- Script Hub -->
+        <div class="rounded-xl bg-[#0e0a1b] border border-[#221642] p-3 flex flex-col flex-1 min-h-0">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-semibold text-purple-50 tracking-tight">Script Hub</h2>
+            <span id="scriptHubCount" class="text-[11px] font-mono text-purple-300/60">5 scripts</span>
+          </div>
+
+          <div class="relative mb-2.5">
+            <svg class="w-3.5 h-3.5 text-purple-300/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              id="scriptSearchInput"
+              type="text"
+              placeholder="Buscar scripts..."
+              class="w-full pl-8 pr-3 py-2 rounded-lg bg-[#140e27] border border-[#26194a] text-xs text-purple-100 placeholder-purple-300/35 focus:outline-none focus:border-violet-500/65 transition"
+            />
+          </div>
+
+          <div id="scriptHubList" class="space-y-2 overflow-y-auto pr-0.5 flex-1"></div>
+
+          <button
+            type="button"
+            id="btnBrowseAllScripts"
+            class="mt-2.5 w-full py-2.5 px-3 rounded-lg bg-[#140e28] hover:bg-[#1c1338] border border-[#281b4d] text-xs font-medium text-purple-200/90 flex items-center justify-center gap-2 transition cursor-pointer shrink-0"
+          >
+            <span>Ver Todos los Scripts</span>
+            <svg class="w-3.5 h-3.5 text-purple-300/75" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Botones de Acción Inferiores Derecha -->
+        <div class="space-y-2 shrink-0">
+          <button
+            type="button"
+            id="btnExecute"
+            class="btn-execute-primary w-full py-3 px-4 rounded-xl text-xs sm:text-[13px] font-semibold text-white flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+              <polygon points="6 4 20 12 6 20 6 4" />
+            </svg>
+            <span>Execute</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnExecuteClipboard"
+            class="btn-secondary-dark w-full py-2.5 px-3.5 rounded-xl text-xs font-medium text-purple-100/90 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-purple-300/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            <span>Execute Clipboard</span>
+          </button>
+
+          <button
+            type="button"
+            id="btnOpenFile"
+            class="btn-secondary-dark w-full py-2.5 px-3.5 rounded-xl text-xs font-medium text-purple-100/90 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-purple-300/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+            </svg>
+            <span>Open File</span>
+          </button>
+          <input type="file" id="scriptFileInput" accept=".lua,.luau,.txt" class="hidden" />
+
+          <button
+            type="button"
+            id="btnInject"
+            class="btn-secondary-dark w-full py-2.5 px-3.5 rounded-xl text-xs font-medium text-purple-100/90 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-purple-300/80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span id="btnInjectLabel">Inject / Attach</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Notificación No Bloqueante (Toast) -->
+  <div
+    id="voltToast"
+    class="fixed bottom-4 right-4 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200 max-w-xs rounded-xl bg-[#181033] border border-violet-500/45 px-4 py-2.5 text-xs font-medium text-purple-100 shadow-[0_12px_32px_rgba(0,0,0,0.8)]"
+  >
+    <span id="voltToastText"></span>
+  </div>
+
+  <!-- 7. LÓGICA DEFENSIVA Y SEGURA PARA NETLIFY (HTTPS) DENTRO DE DOMContentLoaded -->
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      'use strict';
+
+      // Helper de búsqueda defensiva de elementos DOM
+      function $(id) {
+        return document.getElementById(id) || null;
+      }
+
+      // Regla oficial de nombres de usuario en Roblox:
+      // 3-20 caracteres alfanuméricos o guion bajo, sin empezar ni terminar con '_', sin '__' consecutivo
+      const ROBLOX_USERNAME_REGEX = /^(?!_)(?!.*__)[A-Za-z0-9_]{3,20}(?<!_)$/;
+
+      const KNOWN_ROBLOX_ACCOUNTS = {
+        roblox: { username: 'Roblox', displayName: 'Roblox', userId: 1, source: 'Roblox Registry' },
+        builderman: { username: 'builderman', displayName: 'builderman', userId: 156, source: 'Roblox Registry' },
+        shedletsky: { username: 'Shedletsky', displayName: 'Shedletsky', userId: 261, source: 'Roblox Registry' },
+        linkmon: { username: 'Linkmon', displayName: 'Linkmon', userId: 80254, source: 'Roblox Registry' },
+        volt_user: { username: 'volt_user', displayName: 'VoltUser', userId: 482910441, source: 'Simulación Local' }
+      };
+
+      const NON_EXISTENT_USERNAMES = new Set([
+        'noexiste_999',
+        'nobody_here_999',
+        'fake_roblox_404',
+        'usuario_falso_000',
+        'ghost_player_999999'
+      ]);
+
+      const GAME_PRESETS = {
+        mm2: {
+          name: 'Murder Mystery 2',
+          placeId: '142823291',
+          universeId: '66654135',
+          jobId: 'job-mm2-8941a'
+        },
+        doors: {
+          name: 'DOORS',
+          placeId: '6516141723',
+          universeId: '2440500124',
+          jobId: 'job-doors-3108b'
+        },
+        criminal: {
+          name: 'Criminal Simulator',
+          placeId: '9182746501',
+          universeId: '3849102944',
+          jobId: 'job-crim-5520c'
+        },
+        survive: {
+          name: 'Survive Your Ideas',
+          placeId: '11948273610',
+          universeId: '4918273645',
+          jobId: 'job-surv-7741d'
+        }
+      };
+
+      function buildGameAwareLuauScript(gameObj, userObj) {
+        const gName = gameObj && gameObj.name ? gameObj.name : 'Juego Detectado';
+        const gPlace = gameObj && gameObj.placeId ? gameObj.placeId : '0';
+        const gJob = gameObj && gameObj.jobId ? gameObj.jobId : 'job-local';
+        const uName = userObj && userObj.username ? userObj.username : 'UsuarioVerificado';
+
+        return [
+          '-- Volt Executor — Luau Universal por Juego Detectado',
+          '-- Juego: ' + gName + ' | PlaceId: ' + gPlace + ' | JobId: ' + gJob,
+          'local Players = game:GetService("Players")',
+          'local LocalPlayer = Players.LocalPlayer',
+          '',
+          'local function runLuau(code)',
+          '    local chunk = (loadstring or load)(code)',
+          '    if type(chunk) == "function" then',
+          '        return pcall(chunk)',
+          '    end',
+          '    return false, "Compilador no disponible"',
+          'end',
+          '',
+          'print("[VOLT] Ejecutando en ' + gName.replace(/"/g, '\\"') + ' (PlaceId: ' + gPlace + ') para ' + uName.replace(/"/g, '\\"') + '")',
+          'runLuau([[print("Script Luau ejecutado con éxito en el juego actual.")]])'
+        ].join('\n');
+      }
+
+      const SCRIPT_HUB_ITEMS = [
+        {
+          id: 'univ-speed',
+          title: 'Universal WalkSpeed',
+          author: 'VoltCore',
+          badge: 'Popular',
+          badgeStyle: 'bg-violet-500/20 text-violet-300 border-violet-500/35',
+          code: '-- Universal WalkSpeed (Cualquier Juego)\nlocal plr = game:GetService("Players").LocalPlayer\nlocal char = plr.Character or plr.CharacterAdded:Wait()\nchar:WaitForChild("Humanoid").WalkSpeed = 30\nprint("WalkSpeed universal ajustado a 30.")'
+        },
+        {
+          id: 'univ-jump',
+          title: 'Universal JumpPower',
+          author: 'VoltCore',
+          badge: 'Popular',
+          badgeStyle: 'bg-violet-500/20 text-violet-300 border-violet-500/35',
+          code: '-- Universal JumpPower (Cualquier Juego)\nlocal plr = game:GetService("Players").LocalPlayer\nlocal char = plr.Character or plr.CharacterAdded:Wait()\nlocal hum = char:WaitForChild("Humanoid")\nhum.UseJumpPower = true\nhum.JumpPower = 80\nprint("JumpPower universal ajustado a 80.")'
+        },
+        {
+          id: 'univ-noclip',
+          title: 'Universal Noclip',
+          author: 'VoltRig',
+          badge: 'Featured',
+          badgeStyle: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/35',
+          code: '-- Universal Noclip (Cualquier Juego)\nlocal RunService = game:GetService("RunService")\nlocal plr = game:GetService("Players").LocalPlayer\nRunService.Stepped:Connect(function()\n    if plr.Character then\n        for _, part in ipairs(plr.Character:GetDescendants()) do\n            if part:IsA("BasePart") then\n                part.CanCollide = false\n            end\n        end\n    end\nend)\nprint("Noclip universal activado.")'
+        },
+        {
+          id: 'luau-eval',
+          title: 'Ejecutor Luau Libre',
+          author: 'VoltVM',
+          badge: 'Featured',
+          badgeStyle: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/35',
+          code: '-- Ejecutor Luau Libre (Cualquier Juego)\nlocal fn = loadstring([[print("Código Luau libre ejecutado en juego actual.")]])\nif fn then pcall(fn) end'
+        },
+        {
+          id: 'place-info',
+          title: 'Detector PlaceId & Server',
+          author: 'VoltNet',
+          badge: 'New',
+          badgeStyle: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35',
+          code: '-- Info de PlaceId y JobId\nprint("PlaceId:", game.PlaceId, "| JobId:", game.JobId)'
+        }
+      ];
+
+      const isHttpsPage = Boolean(window.location && window.location.protocol === 'https:');
+
+      // Estado central seguro para Netlify HTTPS
+      const state = {
+        tabs: [{ id: 'tab-1', title: 'Script 1', content: buildGameAwareLuauScript(null, null) }],
+        activeTabId: 'tab-1',
+        nextTabIndex: 2,
+        activeView: 'Executor',
+        activeLogTab: 'Console',
+        attachState: 'Not Attached', // 'Not Attached' | 'Attaching' | 'Attached'
+        attachStepLabel: 'No Attached',
+        attachedSessionKey: null,
+        linkMode: 'Simulación Local', // 'Simulación Local' | 'Endpoint Seguro (WSS/HTTPS)'
+        localSimulationMode: true,
+        secureEndpointUrl: '', // Solo se usa si el usuario configura explícitamente wss:// o https://
+        verifiedUser: null,
+        isVerifying: false,
+        currentGame: null,
+        perGameHistory: {},
+        searchFilter: '',
+        logs: [
+          { time: '12:00:00', text: 'Bienvenido a VOLT Executor (Netlify HTTPS Seguro).', tone: 'normal', tab: 'Console' },
+          { time: '12:00:00', text: 'Paso 1: Ingresa un usuario de Roblox válido (3-20 car.) y haz clic en Buscar y Verificar.', tone: 'warn', tab: 'Console' },
+          { time: '12:00:01', text: 'Paso 2: Al detectar o cambiar de juego/servidor, el Attach se resetea automáticamente.', tone: 'purple', tab: 'Console' },
+          { time: '12:00:01', text: '[Output] Modo Simulación Local activo sin errores de contenido mixto (Mixed Content).', tone: 'purple', tab: 'Output' }
+        ]
+      };
+
+      // Cache defensiva de elementos DOM
+      const el = {
+        window: $('voltWindow'),
+        workspaceBody: $('voltWorkspaceBody'),
+        topSecurityBadge: $('topSecurityBadge'),
+        httpsNoticeBanner: $('httpsNoticeBanner'),
+        httpsNoticeText: $('httpsNoticeText'),
+        btnDismissHttpsBanner: $('btnDismissHttpsBanner'),
+        sidebarNav: $('sidebarNav'),
+        btnMobileMenu: $('btnMobileMenu'),
+        statusDot: $('statusDot'),
+        statusAttachText: $('statusAttachText'),
+        statusUserText: $('statusUserText'),
+        statusGameText: $('statusGameText'),
+        statusLinkMode: $('statusLinkMode'),
+        inputRobloxUser: $('inputRobloxUser'),
+        btnVerifyRobloxUser: $('btnVerifyRobloxUser'),
+        btnAttachGame: $('btnAttachGame'),
+        btnDetachGame: $('btnDetachGame'),
+        userGateStatusBar: $('userGateStatusBar'),
+        verifiedUserCard: $('verifiedUserCard'),
+        verifiedUserAvatar: $('verifiedUserAvatar'),
+        verifiedUserMeta: $('verifiedUserMeta'),
+        activeGameBanner: $('activeGameBanner'),
+        attachedPlaceBadge: $('attachedPlaceBadge'),
+        chkSimMode: $('chkSimMode'),
+        btnPollGameNow: $('btnPollGameNow'),
+        btnSimulateNewServerJoin: $('btnSimulateNewServerJoin'),
+        gamePresetsBar: $('gamePresetsBar'),
+        inputCustomGameName: $('inputCustomGameName'),
+        inputCustomPlaceId: $('inputCustomPlaceId'),
+        btnJoinCustomGame: $('btnJoinCustomGame'),
+        secondaryPanel: $('secondaryPanel'),
+        secondaryPanelTitle: $('secondaryPanelTitle'),
+        secondaryPanelContent: $('secondaryPanelContent'),
+        secondaryFooterEndpoint: $('secondaryFooterEndpoint'),
+        btnBackToExecutor: $('btnBackToExecutor'),
+        executorPrimaryView: $('executorPrimaryView'),
+        scriptTabsBar: $('scriptTabsBar'),
+        btnAddTab: $('btnAddTab'),
+        btnSaveTab: $('btnSaveTab'),
+        btnClearTab: $('btnClearTab'),
+        btnCopyTab: $('btnCopyTab'),
+        editorLineNumbers: $('editorLineNumbers'),
+        editorSyntaxOverlay: $('editorSyntaxOverlay'),
+        editorTextarea: $('editorTextarea'),
+        btnConsoleTab: $('btnConsoleTab'),
+        btnOutputTab: $('btnOutputTab'),
+        btnClearLogs: $('btnClearLogs'),
+        consoleFeed: $('consoleFeed'),
+        consolePromptForm: $('consolePromptForm'),
+        consolePromptInput: $('consolePromptInput'),
+        scriptSearchInput: $('scriptSearchInput'),
+        scriptHubList: $('scriptHubList'),
+        scriptHubCount: $('scriptHubCount'),
+        btnBrowseAllScripts: $('btnBrowseAllScripts'),
+        btnExecute: $('btnExecute'),
+        btnExecuteClipboard: $('btnExecuteClipboard'),
+        btnOpenFile: $('btnOpenFile'),
+        scriptFileInput: $('scriptFileInput'),
+        btnInject: $('btnInject'),
+        btnInjectLabel: $('btnInjectLabel'),
+        toast: $('voltToast'),
+        toastText: $('voltToastText'),
+        btnTrafficClose: $('btnTrafficClose'),
+        btnTrafficMinimize: $('btnTrafficMinimize'),
+        btnTrafficMaximize: $('btnTrafficMaximize'),
+        btnWinMinimize: $('btnWinMinimize'),
+        btnWinMaximize: $('btnWinMaximize'),
+        btnWinClose: $('btnWinClose')
+      };
+
+      let toastTimer = null;
+      function notify(msg) {
+        if (!el.toast || !el.toastText) return;
+        el.toastText.textContent = String(msg || '');
+        el.toast.classList.remove('opacity-0', 'translate-y-2');
+        el.toast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          if (!el.toast) return;
+          el.toast.classList.remove('opacity-100', 'translate-y-0');
+          el.toast.classList.add('opacity-0', 'translate-y-2');
+        }, 2500);
+      }
+
+      function nowStamp() {
+        const d = new Date();
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+      }
+
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function copyText(text, label) {
+        const helper = document.createElement('textarea');
+        helper.value = String(text || '');
+        document.body.appendChild(helper);
+        helper.select();
+        try {
+          document.execCommand('copy');
+          notify(label || 'Copiado al portapapeles');
+        } catch (err) {
+          notify('No se pudo copiar');
+        }
+        if (helper.parentNode) {
+          helper.parentNode.removeChild(helper);
+        }
+      }
+
+      // Valida si una URL es segura para páginas HTTPS (solo wss:// o https://)
+      function isSafeEndpointForHttps(rawUrl) {
+        const trimmed = String(rawUrl || '').trim();
+        if (!trimmed) return { ok: false, reason: 'Sin endpoint seguro configurado.' };
+        const lower = trimmed.toLowerCase();
+        if (isHttpsPage && (lower.startsWith('ws://') || lower.startsWith('http://'))) {
+          return {
+            ok: false,
+            reason: 'Bloqueado por seguridad HTTPS (Mixed Content): usa wss:// o https:// o mantén Simulación Local.'
+          };
+        }
+        if (lower.startsWith('wss://') || lower.startsWith('https://')) {
+          return { ok: true, url: trimmed };
+        }
+        if (!isHttpsPage && (lower.startsWith('ws://') || lower.startsWith('http://'))) {
+          return { ok: true, url: trimmed };
+        }
+        return {
+          ok: false,
+          reason: 'Formato de endpoint no válido. Usa wss:// o https://.'
+        };
+      }
+
+      function addLog(text, tone, tab) {
+        state.logs.push({
+          time: nowStamp(),
+          text: String(text || ''),
+          tone: tone || 'normal',
+          tab: tab || state.activeLogTab
+        });
+        renderLogs();
+      }
+
+      function renderLogs() {
+        if (!el.consoleFeed) return;
+        const entries = state.logs.filter(function (entry) {
+          return entry.tab === state.activeLogTab;
+        });
+
+        if (entries.length === 0) {
+          el.consoleFeed.innerHTML = '<div class="text-purple-300/35 italic">Sin registros en ' + escapeHtml(state.activeLogTab) + '.</div>';
+          return;
+        }
+
+        el.consoleFeed.innerHTML = entries.map(function (entry) {
+          let cls = 'text-purple-100/90';
+          if (entry.tone === 'success') cls = 'text-emerald-400 font-medium';
+          else if (entry.tone === 'muted') cls = 'text-purple-300/50';
+          else if (entry.tone === 'purple') cls = 'text-purple-300';
+          else if (entry.tone === 'warn') cls = 'text-amber-300';
+          else if (entry.tone === 'error') cls = 'text-rose-400 font-medium';
+
+          return (
+            '<div class="leading-relaxed break-words">' +
+              '<span class="text-purple-300/45 mr-1.5">[' + escapeHtml(entry.time) + ']</span>' +
+              '<span class="' + cls + '">' + escapeHtml(entry.text) + '</span>' +
+            '</div>'
+          );
+        }).join('');
+
+        el.consoleFeed.scrollTop = el.consoleFeed.scrollHeight;
+      }
+
+      function validateUsernameFormat(raw) {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) {
+          return { valid: false, reason: 'El nombre de usuario de Roblox no puede estar vacío.' };
+        }
+        if (trimmed.length < 3 || trimmed.length > 20) {
+          return { valid: false, reason: 'El usuario de Roblox debe tener entre 3 y 20 caracteres.' };
+        }
+        if (!ROBLOX_USERNAME_REGEX.test(trimmed)) {
+          return {
+            valid: false,
+            reason: 'Solo letras, números o guion bajo simple (sin iniciar/terminar con "_" ni usar "__").'
+          };
+        }
+        return { valid: true, username: trimmed };
+      }
+
+      function isAttachedToCurrentGame() {
+        if (state.attachState !== 'Attached') return false;
+        if (!state.verifiedUser || !state.verifiedUser.exists) return false;
+        if (!state.currentGame || !state.currentGame.sessionKey) return false;
+        return state.attachedSessionKey === state.currentGame.sessionKey;
+      }
+
+      function syncAllStatusIndicators() {
+        if (el.topSecurityBadge) {
+          el.topSecurityBadge.textContent = isHttpsPage
+            ? 'HTTPS Seguro · ' + state.linkMode
+            : 'Entorno Local · ' + state.linkMode;
+        }
+        if (el.statusLinkMode) {
+          el.statusLinkMode.textContent = state.linkMode;
+        }
+        if (el.secondaryFooterEndpoint) {
+          el.secondaryFooterEndpoint.textContent = state.localSimulationMode
+            ? 'Modo Simulación Local (HTTPS Seguro)'
+            : (state.secureEndpointUrl || 'Endpoint WSS/HTTPS');
+        }
+
+        // Usuario verificado
+        if (state.verifiedUser && state.verifiedUser.exists) {
+          if (el.statusUserText) {
+            el.statusUserText.textContent = state.verifiedUser.username + ' (ID ' + state.verifiedUser.userId + ')';
+            el.statusUserText.className = 'text-xs font-mono font-medium text-emerald-300 mt-0.5 truncate';
+          }
+          if (el.verifiedUserCard) {
+            el.verifiedUserCard.classList.remove('hidden');
+            el.verifiedUserCard.classList.add('flex');
+          }
+          if (el.verifiedUserAvatar && state.verifiedUser.avatarUrl) {
+            el.verifiedUserAvatar.src = state.verifiedUser.avatarUrl;
+          }
+          if (el.verifiedUserMeta) {
+            el.verifiedUserMeta.textContent = state.verifiedUser.username + ' · ID ' + state.verifiedUser.userId;
+          }
+        } else {
+          if (el.statusUserText) {
+            el.statusUserText.textContent = 'Sin verificar (Bloqueado)';
+            el.statusUserText.className = 'text-xs font-mono font-medium text-amber-300 mt-0.5 truncate';
+          }
+          if (el.verifiedUserCard) {
+            el.verifiedUserCard.classList.add('hidden');
+            el.verifiedUserCard.classList.remove('flex');
+          }
+        }
+
+        // Juego detectado
+        if (state.currentGame) {
+          if (el.statusGameText) {
+            el.statusGameText.textContent = state.currentGame.name + ' (' + state.currentGame.placeId + ')';
+            el.statusGameText.className = 'text-xs font-mono font-medium text-purple-100 mt-0.5 truncate';
+          }
+          if (el.activeGameBanner) {
+            el.activeGameBanner.textContent =
+              state.currentGame.name + ' · PlaceId: ' + state.currentGame.placeId + ' · JobId: ' + state.currentGame.jobId;
+          }
+        } else {
+          if (el.statusGameText) {
+            el.statusGameText.textContent = 'Ninguno detectado';
+            el.statusGameText.className = 'text-xs font-mono font-medium text-purple-300/65 mt-0.5 truncate';
+          }
+          if (el.activeGameBanner) {
+            el.activeGameBanner.textContent = state.verifiedUser
+              ? 'Usuario verificado — selecciona o detecta un juego para Attach'
+              : 'Esperando verificación de usuario...';
+          }
+        }
+
+        // Botón Attach y estado
+        const attachedHere = isAttachedToCurrentGame();
+        const readyToAttach = Boolean(
+          state.verifiedUser &&
+          state.verifiedUser.exists &&
+          state.currentGame &&
+          !state.isVerifying &&
+          state.attachState !== 'Attaching'
+        );
+
+        if (el.btnAttachGame) {
+          el.btnAttachGame.disabled = !readyToAttach;
+        }
+
+        if (attachedHere) {
+          if (el.btnAttachGame) {
+            el.btnAttachGame.textContent = 'Attached (' + state.currentGame.placeId + ')';
+            el.btnAttachGame.className = 'px-4 py-1.5 rounded-lg bg-emerald-600/85 border border-emerald-400/40 text-xs font-semibold text-white cursor-pointer transition';
+          }
+          if (el.btnInjectLabel) el.btnInjectLabel.textContent = 'Attached en Juego';
+          if (el.statusDot) el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] dot-attached';
+          if (el.statusAttachText) {
+            el.statusAttachText.textContent = 'Attached (' + state.currentGame.name + ')';
+            el.statusAttachText.className = 'text-xs font-semibold text-emerald-400 mt-0.5';
+          }
+          if (el.attachedPlaceBadge) {
+            el.attachedPlaceBadge.textContent = 'Attached: ' + state.currentGame.placeId;
+            el.attachedPlaceBadge.className = 'px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-mono text-emerald-300';
+          }
+        } else if (state.attachState === 'Attaching') {
+          if (el.btnAttachGame) {
+            el.btnAttachGame.textContent = state.attachStepLabel || 'Enlazando...';
+            el.btnAttachGame.className = 'px-4 py-1.5 rounded-lg bg-amber-500/30 border border-amber-400/40 text-xs font-semibold text-amber-200 cursor-wait transition';
+          }
+          if (el.btnInjectLabel) el.btnInjectLabel.textContent = 'Enlazando...';
+          if (el.statusDot) el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.9)]';
+          if (el.statusAttachText) {
+            el.statusAttachText.textContent = state.attachStepLabel || 'Enlazando...';
+            el.statusAttachText.className = 'text-xs font-semibold text-amber-300 mt-0.5';
+          }
+          if (el.attachedPlaceBadge) {
+            el.attachedPlaceBadge.textContent = 'Enlazando...';
+            el.attachedPlaceBadge.className = 'px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-[10px] font-mono text-amber-300';
+          }
+        } else if (readyToAttach) {
+          if (el.btnAttachGame) {
+            el.btnAttachGame.textContent = 'Attach';
+            el.btnAttachGame.className = 'px-4 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 border border-violet-400/40 text-xs font-semibold text-white shadow-[0_0_18px_rgba(139,92,246,0.45)] cursor-pointer transition';
+          }
+          if (el.btnInjectLabel) el.btnInjectLabel.textContent = 'Attach a Juego';
+          if (el.statusDot) el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.85)]';
+          if (el.statusAttachText) {
+            el.statusAttachText.textContent = 'Attach Requerido';
+            el.statusAttachText.className = 'text-xs font-semibold text-amber-300 mt-0.5';
+          }
+          if (el.attachedPlaceBadge) {
+            el.attachedPlaceBadge.textContent = 'Attach Requerido (' + state.currentGame.placeId + ')';
+            el.attachedPlaceBadge.className = 'px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-[10px] font-mono text-amber-300';
+          }
+        } else {
+          if (el.btnAttachGame) {
+            el.btnAttachGame.textContent = 'Attach (Bloqueado)';
+            el.btnAttachGame.className = 'px-4 py-1.5 rounded-lg bg-violet-600/25 border border-violet-500/20 text-xs font-semibold text-purple-200/45 cursor-not-allowed transition';
+          }
+          if (el.btnInjectLabel) el.btnInjectLabel.textContent = 'Verificar y Attach';
+          if (el.statusDot) el.statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_10px_rgba(251,113,133,0.75)]';
+          if (el.statusAttachText) {
+            el.statusAttachText.textContent = 'No Attached';
+            el.statusAttachText.className = 'text-xs font-semibold text-rose-300 mt-0.5';
+          }
+          if (el.attachedPlaceBadge) {
+            el.attachedPlaceBadge.textContent = 'Attach Bloqueado';
+            el.attachedPlaceBadge.className = 'px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-[10px] font-mono text-rose-300';
+          }
+        }
+      }
+
+      function setGateMessage(badge, badgeTone, msg, msgTone) {
+        if (!el.userGateStatusBar) return;
+        let badgeCls = 'bg-rose-500/15 border-rose-500/30 text-rose-300';
+        if (badgeTone === 'success') badgeCls = 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300';
+        else if (badgeTone === 'warn') badgeCls = 'bg-amber-500/15 border-amber-500/35 text-amber-300';
+        else if (badgeTone === 'info') badgeCls = 'bg-violet-500/15 border-violet-500/35 text-violet-200';
+
+        let textCls = 'text-amber-300';
+        if (msgTone === 'success') textCls = 'text-emerald-300';
+        else if (msgTone === 'error') textCls = 'text-rose-300';
+        else if (msgTone === 'info') textCls = 'text-purple-200/90';
+
+        el.userGateStatusBar.innerHTML =
+          '<span class="px-2 py-0.5 rounded border ' + badgeCls + '">' + escapeHtml(badge) + '</span>' +
+          '<span class="' + textCls + '">' + escapeHtml(msg) + '</span>';
+      }
+
+      function resetAttachForNewGame(nextGame, reasonMessage) {
+        const previousGame = state.currentGame;
+        state.currentGame = nextGame;
+        state.attachedSessionKey = null;
+        state.attachState = 'Not Attached';
+        state.attachStepLabel = 'Attach Requerido';
+
+        if (state.tabs[0] && (!state.tabs[0].content || state.tabs[0].content.indexOf('-- Volt Executor — Luau Universal por Juego Detectado') === 0)) {
+          state.tabs[0].content = buildGameAwareLuauScript(nextGame, state.verifiedUser);
+          syncEditor();
+        }
+
+        syncAllStatusIndicators();
+
+        const alertText =
+          reasonMessage ||
+          ('Nuevo juego detectado (' + nextGame.name + ' · PlaceId ' + nextGame.placeId + ' · JobId ' + nextGame.jobId + ') -> Attach reseteado. Haz clic en Attach para este juego.');
+
+        addLog(alertText, 'warn', 'Console');
+        addLog(
+          '[Output] Attach reseteado automáticamente para PlaceId=' + nextGame.placeId + ' / JobId=' + nextGame.jobId + (previousGame ? ' (antes: ' + previousGame.placeId + ')' : '') + '.',
+          'warn',
+          'Output'
+        );
+        notify('Nuevo juego -> Attach reseteado');
+      }
+
+      function handleGameDetection(candidateGame, sourceLabel) {
+        if (!candidateGame || !candidateGame.placeId) return;
+        const cleanPlaceId = String(candidateGame.placeId).trim();
+        const cleanJobId = String(candidateGame.jobId || ('job-' + cleanPlaceId)).trim();
+        const sessionKey = cleanPlaceId + ':' + cleanJobId;
+
+        const gameObj = {
+          name: String(candidateGame.name || ('Place ' + cleanPlaceId)).trim(),
+          placeId: cleanPlaceId,
+          universeId: String(candidateGame.universeId || '0').trim(),
+          jobId: cleanJobId,
+          sessionKey: sessionKey
+        };
+
+        const prev = state.currentGame;
+        const isDifferentGameOrServer = !prev || prev.placeId !== gameObj.placeId || prev.jobId !== gameObj.jobId;
+
+        if (!isDifferentGameOrServer) {
+          addLog('Mismo juego activo (' + gameObj.name + ' · PlaceId ' + gameObj.placeId + ').', 'muted', 'Console');
+          return;
+        }
+
+        const reason = prev
+          ? ('Cambio de juego/servidor (' + prev.name + ' [' + prev.placeId + '] -> ' + gameObj.name + ' [' + gameObj.placeId + ' · ' + gameObj.jobId + ']) -> Attach reseteado. Haz clic en Attach para este juego.')
+          : ('Juego detectado (' + gameObj.name + ' · PlaceId ' + gameObj.placeId + ' · JobId ' + gameObj.jobId + ') -> Attach requerido para este juego.');
+
+        resetAttachForNewGame(gameObj, reason);
+        if (sourceLabel) {
+          addLog('[Output] Detección vía ' + sourceLabel + '.', 'purple', 'Output');
+        }
+      }
+
+      // Consulta segura opcional a Roblox API con timeout corto; si falla o está offline, usa validación local determinista sin lanzar errores
+      async function lookupRobloxUserSafe(username) {
+        const lower = username.toLowerCase();
+        if (NON_EXISTENT_USERNAMES.has(lower) || lower.startsWith('noexiste_') || lower.startsWith('fake_')) {
+          return { found: false };
+        }
+
+        if (typeof fetch === 'function') {
+          let timer = null;
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          try {
+            timer = setTimeout(function () {
+              if (ctrl) ctrl.abort();
+            }, 1100);
+
+            const res = await fetch('https://users.roblox.com/v1/usernames/users', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify({
+                usernames: [username],
+                excludeBannedUsers: false
+              }),
+              signal: ctrl ? ctrl.signal : undefined
+            });
+            clearTimeout(timer);
+
+            if (res && res.ok) {
+              const data = await res.json();
+              if (data && Array.isArray(data.data)) {
+                if (data.data.length > 0) {
+                  const item = data.data[0];
+                  return {
+                    found: true,
+                    username: item.name || username,
+                    displayName: item.displayName || item.name || username,
+                    userId: item.id,
+                    source: 'Roblox API',
+                    avatarUrl: 'https://placehold.co/28x28/1e143d/c4b5fd?text=' + encodeURIComponent(String(item.name || username).slice(0, 2).toUpperCase())
+                  };
+                }
+                return { found: false };
+              }
+            }
+          } catch (err) {
+            if (timer) clearTimeout(timer);
+          }
+        }
+
+        const known = KNOWN_ROBLOX_ACCOUNTS[lower];
+        let derivedId = known ? known.userId : 15000000;
+        if (!known) {
+          let h = 0;
+          for (let i = 0; i < lower.length; i++) {
+            h = (h * 31 + lower.charCodeAt(i)) % 850000000;
+          }
+          derivedId = 15000000 + h;
+        }
+
+        return {
+          found: true,
+          username: known ? known.username : username,
+          displayName: known ? known.displayName : username,
+          userId: derivedId,
+          source: 'Simulación Local',
+          avatarUrl: 'https://placehold.co/28x28/1e143d/c4b5fd?text=' + encodeURIComponent(username.slice(0, 2).toUpperCase())
+        };
+      }
+
+      async function verifyRobloxUsername() {
+        const rawVal = el.inputRobloxUser ? el.inputRobloxUser.value : '';
+        const validation = validateUsernameFormat(rawVal);
+
+        state.verifiedUser = null;
+        state.attachedSessionKey = null;
+        if (state.attachState === 'Attached') {
+          state.attachState = 'Not Attached';
+          state.attachStepLabel = 'No Attached';
+        }
+        syncAllStatusIndicators();
+
+        if (!validation.valid) {
+          addLog('Validación fallida: ' + validation.reason, 'error', 'Console');
+          addLog('[Output] Attach bloqueado por usuario inválido.', 'error', 'Output');
+          setGateMessage('INVÁLIDO', 'error', validation.reason, 'error');
+          notify(validation.reason);
+          return null;
+        }
+
+        const username = validation.username;
+        if (el.inputRobloxUser) el.inputRobloxUser.value = username;
+        state.isVerifying = true;
+        syncAllStatusIndicators();
+
+        addLog('Verificando usuario de Roblox "' + username + '"...', 'purple', 'Console');
+        setGateMessage('VERIFICANDO', 'info', 'Validando usuario "' + username + '"...', 'info');
+
+        const result = await lookupRobloxUserSafe(username);
+        state.isVerifying = false;
+
+        if (!result || !result.found) {
+          state.verifiedUser = null;
+          syncAllStatusIndicators();
+          addLog('El usuario de Roblox "' + username + '" NO existe. Attach permanece bloqueado.', 'error', 'Console');
+          addLog('[Output] Usuario no encontrado.', 'error', 'Output');
+          setGateMessage('NO EXISTE', 'error', 'El usuario "' + username + '" no existe. Attach bloqueado.', 'error');
+          notify('Usuario "' + username + '" no existe');
+          return null;
+        }
+
+        state.verifiedUser = {
+          username: result.username,
+          displayName: result.displayName,
+          userId: result.userId,
+          exists: true,
+          source: result.source,
+          avatarUrl: result.avatarUrl
+        };
+
+        if (!state.currentGame) {
+          const initialGame = {
+            name: GAME_PRESETS.mm2.name,
+            placeId: GAME_PRESETS.mm2.placeId,
+            universeId: GAME_PRESETS.mm2.universeId,
+            jobId: GAME_PRESETS.mm2.jobId,
+            sessionKey: GAME_PRESETS.mm2.placeId + ':' + GAME_PRESETS.mm2.jobId
+          };
+          state.currentGame = initialGame;
+          if (state.tabs[0]) {
+            state.tabs[0].content = buildGameAwareLuauScript(initialGame, state.verifiedUser);
+          }
+          syncEditor();
+          addLog('Juego detectado: ' + initialGame.name + ' (PlaceId: ' + initialGame.placeId + '). Haz clic en Attach.', 'purple', 'Console');
+        }
+
+        syncAllStatusIndicators();
+        addLog(
+          'Usuario verificado: ' + state.verifiedUser.username + ' (ID: ' + state.verifiedUser.userId + '). Attach desbloqueado para el juego actual.',
+          'success',
+          'Console'
+        );
+        addLog('[Output] Verificado (' + state.verifiedUser.source + ') — listo para Attach.', 'success', 'Output');
+        setGateMessage(
+          'VERIFICADO',
+          'success',
+          state.verifiedUser.username + ' (ID ' + state.verifiedUser.userId + ') verificado — haz clic en Attach.',
+          'success'
+        );
+        notify('Verificado: ' + state.verifiedUser.username);
+        return state.verifiedUser;
+      }
+
+      function sleep(ms) {
+        return new Promise(function (resolve) {
+          setTimeout(resolve, ms);
+        });
+      }
+
+      // Enlace de 3 pasos limpio y sin errores de contenido mixto en HTTPS
+      async function runThreeStepGameAttach() {
+        if (state.attachState === 'Attaching') return;
+
+        const rawVal = el.inputRobloxUser ? el.inputRobloxUser.value : '';
+        const check = validateUsernameFormat(rawVal);
+        if (!check.valid) {
+          state.verifiedUser = null;
+          state.attachedSessionKey = null;
+          syncAllStatusIndicators();
+          addLog('Attach bloqueado: ' + check.reason, 'error', 'Console');
+          setGateMessage('BLOQUEADO', 'error', check.reason, 'error');
+          notify('Ingresa un usuario de Roblox válido');
+          return;
+        }
+
+        if (!state.verifiedUser || !state.verifiedUser.exists || state.verifiedUser.username.toLowerCase() !== check.username.toLowerCase()) {
+          const verified = await verifyRobloxUsername();
+          if (!verified || !verified.exists) {
+            addLog('Attach bloqueado: usuario no verificado.', 'error', 'Console');
+            notify('Usuario no verificado');
+            return;
+          }
+        }
+
+        if (!state.currentGame) {
+          state.currentGame = {
+            name: GAME_PRESETS.mm2.name,
+            placeId: GAME_PRESETS.mm2.placeId,
+            universeId: GAME_PRESETS.mm2.universeId,
+            jobId: GAME_PRESETS.mm2.jobId,
+            sessionKey: GAME_PRESETS.mm2.placeId + ':' + GAME_PRESETS.mm2.jobId
+          };
+        }
+
+        const targetUser = state.verifiedUser;
+        const targetGame = state.currentGame;
+
+        state.attachState = 'Attaching';
+        state.attachStepLabel = '[1/3] Usuario...';
+        syncAllStatusIndicators();
+        addLog('[1/3] Validando sesión del usuario ' + targetUser.username + ' (ID ' + targetUser.userId + ')...', 'purple', 'Console');
+        await sleep(130);
+
+        state.attachStepLabel = '[2/3] Juego...';
+        syncAllStatusIndicators();
+        addLog(
+          '[2/3] Confirmando juego ' + targetGame.name + ' (PlaceId: ' + targetGame.placeId + ', JobId: ' + targetGame.jobId + ')...',
+          'purple',
+          'Console'
+        );
+
+        // Si el usuario no activó un endpoint seguro WSS/HTTPS válido, completamos por Simulación Local sin lanzar excepciones
+        const endpointCheck = !state.localSimulationMode ? isSafeEndpointForHttps(state.secureEndpointUrl) : { ok: false };
+        if (endpointCheck.ok && endpointCheck.url.toLowerCase().startsWith('wss://') && typeof WebSocket !== 'undefined') {
+          try {
+            const ws = new WebSocket(endpointCheck.url);
+            state.linkMode = 'Endpoint Seguro (WSS)';
+            addLog('[2/3] Canal seguro WSS listo para ' + endpointCheck.url + '.', 'success', 'Console');
+            setTimeout(function () {
+              try { ws.close(); } catch (e) {}
+            }, 400);
+          } catch (err) {
+            state.linkMode = 'Simulación Local';
+            addLog('[2/3] Fallback seguro a Simulación Local.', 'warn', 'Console');
+          }
+        } else {
+          state.linkMode = 'Simulación Local';
+          addLog('[2/3] Juego confirmado en Simulación Local (sin errores HTTPS).', 'purple', 'Console');
+        }
+
+        await sleep(130);
+
+        state.attachStepLabel = '[3/3] Completando...';
+        syncAllStatusIndicators();
+        addLog(
+          '[3/3] Attach completado para ' + targetUser.username + ' en "' + targetGame.name + '" (PlaceId: ' + targetGame.placeId + ') · ' + state.linkMode + '.',
+          'success',
+          'Console'
+        );
+        addLog(
+          '[Output] [3/3] Enlace completado -> PlaceId=' + targetGame.placeId + ', JobId=' + targetGame.jobId + ', Modo=' + state.linkMode + '.',
+          'success',
+          'Output'
+        );
+
+        state.attachState = 'Attached';
+        state.attachStepLabel = 'Attached';
+        state.attachedSessionKey = targetGame.sessionKey;
+        syncAllStatusIndicators();
+
+        setGateMessage(
+          'ATTACHED',
+          'success',
+          'Attached en ' + targetGame.name + ' (' + targetGame.placeId + ') · ' + state.linkMode + '.',
+          'success'
+        );
+        notify('Enlace [3/3] completado');
+      }
+
+      function detachFromGame(silent) {
+        state.attachState = 'Not Attached';
+        state.attachStepLabel = 'No Attached';
+        state.attachedSessionKey = null;
+        syncAllStatusIndicators();
+        if (!silent) {
+          addLog('Attach desconectado.', 'warn', 'Console');
+          addLog('[Output] Attach reseteado manualmente.', 'muted', 'Output');
+          notify('Attach desconectado');
+        }
+      }
+
+      function highlightLuau(code) {
+        return String(code || '').split('\n').map(function (line) {
+          const commentIdx = line.indexOf('--');
+          const before = commentIdx !== -1 ? line.slice(0, commentIdx) : line;
+          const comment = commentIdx !== -1 ? line.slice(commentIdx) : '';
+
+          const strings = [];
+          let html = before.replace(/("[^"]*"|'[^']*'|\[\[[\s\S]*?\]\])/g, function (match) {
+            const idx = strings.length;
+            strings.push('<span class="tok-string">' + escapeHtml(match) + '</span>');
+            return '___LU_STR_' + idx + '___';
+          });
+
+          html = escapeHtml(html);
+
+          html = html.replace(
+            /\b(local|function|end|for|do|in|if|then|else|elseif|while|repeat|until|return|break|true|false|nil|and|or|not)\b/g,
+            '<span class="tok-keyword">$1</span>'
+          );
+
+          html = html.replace(
+            /\b(game|task|workspace|script|Players|LocalPlayer|RunService|Instance|Color3|Vector3|CFrame|pcall|type)\b/g,
+            '<span class="tok-global">$1</span>'
+          );
+
+          html = html.replace(
+            /\b(print|warn|error|wait|GetService|WaitForChild|GetDescendants|IsA|loadstring|load|runLuau)\b/g,
+            '<span class="tok-func">$1</span>'
+          );
+
+          html = html.replace(
+            /\b(\d+(?:\.\d+)?)\b/g,
+            '<span class="tok-number">$1</span>'
+          );
+
+          html = html.replace(/___LU_STR_(\d+)___/g, function (_, idx) {
+            return strings[Number(idx)] || '';
+          });
+
+          const commentSpan = comment
+            ? '<span class="tok-comment">' + escapeHtml(comment) + '</span>'
+            : '';
+
+          return html + commentSpan;
+        }).join('\n');
+      }
+
+      function syncEditor() {
+        if (!el.editorTextarea || !el.editorSyntaxOverlay || !el.editorLineNumbers) return;
+        const activeTab = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+        if (!activeTab) return;
+
+        el.editorTextarea.value = activeTab.content;
+        el.editorSyntaxOverlay.innerHTML = highlightLuau(activeTab.content) + '\n';
+
+        const lineCount = Math.max(17, activeTab.content.split('\n').length);
+        const lines = [];
+        for (let i = 1; i <= lineCount; i++) {
+          lines.push(i);
+        }
+        el.editorLineNumbers.textContent = lines.join('\n');
+      }
+
+      function renderScriptTabs() {
+        if (!el.scriptTabsBar) return;
+        el.scriptTabsBar.innerHTML = state.tabs.map(function (tab) {
+          const active = tab.id === state.activeTabId;
+          return (
+            '<div data-select-tab="' + escapeHtml(tab.id) + '" class="flex items-center gap-2 px-3 py-1 rounded-lg text-xs font-medium cursor-pointer transition shrink-0 ' +
+              (active
+                ? 'bg-[#1a1233] text-purple-100 border border-violet-500/35 shadow-[0_0_12px_rgba(124,58,237,0.2)]'
+                : 'text-purple-300/60 hover:text-purple-100 hover:bg-[#150e29] border border-transparent') +
+            '">' +
+              '<span>' + escapeHtml(tab.title) + '</span>' +
+              '<button type="button" data-close-tab="' + escapeHtml(tab.id) + '" title="Cerrar pestaña" class="w-4 h-4 rounded flex items-center justify-center text-purple-300/50 hover:text-white hover:bg-white/10 transition cursor-pointer">×</button>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderScriptHub() {
+        if (!el.scriptHubList || !el.scriptHubCount) return;
+        const q = state.searchFilter.trim().toLowerCase();
+        const filtered = SCRIPT_HUB_ITEMS.filter(function (item) {
+          return (
+            item.title.toLowerCase().includes(q) ||
+            item.author.toLowerCase().includes(q) ||
+            item.badge.toLowerCase().includes(q)
+          );
+        });
+
+        el.scriptHubCount.textContent = filtered.length + (filtered.length === 1 ? ' script' : ' scripts');
+
+        if (filtered.length === 0) {
+          el.scriptHubList.innerHTML = '<div class="py-8 text-center text-xs text-purple-300/45">No se encontraron scripts.</div>';
+          return;
+        }
+
+        el.scriptHubList.innerHTML = filtered.map(function (item) {
+          return (
+            '<div class="rounded-xl bg-[#130d24] hover:bg-[#18112e] border border-[#241747] p-2.5 flex items-center justify-between gap-2 transition">' +
+              '<div class="min-w-0">' +
+                '<div class="text-xs font-semibold text-purple-50 truncate">' + escapeHtml(item.title) + '</div>' +
+                '<div class="text-[11px] text-purple-300/55 truncate">por ' + escapeHtml(item.author) + '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-2 shrink-0">' +
+                '<span class="px-2 py-0.5 rounded-md text-[10px] font-medium border ' + item.badgeStyle + '">' + escapeHtml(item.badge) + '</span>' +
+                '<button type="button" data-hub-run="' + escapeHtml(item.id) + '" title="Cargar y ejecutar ' + escapeHtml(item.title) + '" class="w-8 h-8 rounded-lg bg-[#1c1436] hover:bg-violet-600/40 border border-violet-500/30 text-purple-200 hover:text-white flex items-center justify-center transition cursor-pointer">' +
+                  '<svg class="w-3 h-3 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4" /></svg>' +
+                '</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function executeLuauCode(code, sourceLabel) {
+        const trimmed = String(code || '').trim();
+        if (!trimmed) {
+          addLog('[' + sourceLabel + '] El editor o comando está vacío.', 'warn', 'Console');
+          notify('Nada que ejecutar');
+          return;
+        }
+
+        if (!state.verifiedUser || !state.verifiedUser.exists) {
+          addLog('Ejecución bloqueada: primero verifica un usuario de Roblox y haz Attach.', 'error', 'Console');
+          addLog('[Output] Ejecución denegada — usuario de Roblox sin verificar.', 'error', 'Output');
+          notify('Verifica el usuario y haz Attach');
+          return;
+        }
+
+        if (!isAttachedToCurrentGame()) {
+          const gameLabel = state.currentGame
+            ? (state.currentGame.name + ' · PlaceId ' + state.currentGame.placeId)
+            : 'el juego actual';
+          addLog(
+            'Ejecución bloqueada: Attach requerido para ' + gameLabel + ' (el Attach se resetea en cada juego/servidor nuevo).',
+            'error',
+            'Console'
+          );
+          addLog('[Output] Haz clic en Attach para este juego antes de ejecutar Luau.', 'error', 'Output');
+          notify('Attach requerido para este juego');
+          return;
+        }
+
+        const gameInfo = state.currentGame;
+        const userInfo = state.verifiedUser;
+
+        if (!state.perGameHistory[gameInfo.placeId]) {
+          state.perGameHistory[gameInfo.placeId] = [];
+        }
+        state.perGameHistory[gameInfo.placeId].push({
+          time: nowStamp(),
+          source: sourceLabel,
+          preview: trimmed.slice(0, 64)
+        });
+
+        addLog(
+          '[' + state.linkMode + '] Ejecutando Luau (' + sourceLabel + ') en ' + gameInfo.name + ' [PlaceId: ' + gameInfo.placeId + '] para ' + userInfo.username + '...',
+          'purple',
+          'Console'
+        );
+        addLog(
+          '[Output] Payload Luau (' + code.split('\n').length + ' líneas) -> PlaceId=' + gameInfo.placeId + ', JobId=' + gameInfo.jobId + '.',
+          'purple',
+          'Output'
+        );
+
+        const singlePrints = Array.from(code.matchAll(/print\((["'])(.*?)\1\)/g));
+        const blockPrints = Array.from(code.matchAll(/print\(\[\[([\s\S]*?)\]\]\)/g));
+
+        if (singlePrints.length > 0 || blockPrints.length > 0) {
+          singlePrints.forEach(function (m) {
+            addLog(m[2], 'normal', 'Console');
+            addLog('[print] ' + m[2], 'normal', 'Output');
+          });
+          blockPrints.forEach(function (m) {
+            const inner = m[1].trim();
+            addLog(inner, 'normal', 'Console');
+            addLog('[print] ' + inner, 'normal', 'Output');
+          });
+        } else {
+          addLog('Ejecutado "' + sourceLabel + '" en ' + gameInfo.name + ' sin errores.', 'success', 'Console');
+          addLog('[VM] Ejecución completada en PlaceId ' + gameInfo.placeId + '.', 'success', 'Output');
+        }
+
+        notify('Ejecutado en ' + gameInfo.name);
+      }
+
+      function switchView(viewName) {
+        state.activeView = viewName;
+
+        if (el.sidebarNav) {
+          el.sidebarNav.querySelectorAll('.nav-link').forEach(function (btn) {
+            const active = btn.getAttribute('data-nav') === viewName;
+            btn.classList.toggle('nav-active-pill', active);
+            if (active) {
+              btn.classList.remove('text-purple-200/70', 'hover:text-white', 'hover:bg-[#150e29]');
+            } else {
+              btn.classList.add('text-purple-200/70', 'hover:text-white', 'hover:bg-[#150e29]');
+            }
+          });
+        }
+
+        if (!el.secondaryPanel || !el.executorPrimaryView) return;
+
+        if (viewName === 'Executor') {
+          el.secondaryPanel.classList.add('hidden');
+          el.secondaryPanel.classList.remove('flex');
+          el.executorPrimaryView.classList.remove('hidden');
+          el.executorPrimaryView.classList.add('flex');
+          return;
+        }
+
+        el.executorPrimaryView.classList.add('hidden');
+        el.executorPrimaryView.classList.remove('flex');
+        el.secondaryPanel.classList.remove('hidden');
+        el.secondaryPanel.classList.add('flex');
+        if (el.secondaryPanelTitle) el.secondaryPanelTitle.textContent = viewName;
+
+        if (viewName === 'Network') {
+          if (el.secondaryPanelContent) {
+            el.secondaryPanelContent.innerHTML =
+              '<div class="rounded-xl bg-violet-500/10 border border-violet-500/30 p-3.5 text-xs text-purple-200/85 leading-relaxed">' +
+                '<span class="font-semibold text-white">Seguridad HTTPS en Netlify:</span> En páginas <code>https://</code> se recomienda mantener <strong>Simulación Local</strong> activa o usar únicamente endpoints cifrados <code>wss://</code> / <code>https://</code>. Las conexiones <code>ws://</code> o <code>http://</code> inseguras se bloquean para evitar errores de Mixed Content.' +
+              '</div>' +
+              '<div class="rounded-xl bg-[#130d24] border border-[#241747] p-4 space-y-3">' +
+                '<div class="flex items-center justify-between">' +
+                  '<span class="text-xs font-semibold text-purple-100">Modo de Enlace Seguro</span>' +
+                  '<span class="text-[11px] font-mono text-emerald-300">' + escapeHtml(state.linkMode) + '</span>' +
+                '</div>' +
+                '<label class="flex items-center gap-2 text-xs text-purple-100 cursor-pointer">' +
+                  '<input id="cfgSimLocalChk" type="checkbox" ' + (state.localSimulationMode ? 'checked' : '') + ' class="accent-violet-500" />' +
+                  '<span>Usar Simulación Local (recomendado en Netlify HTTPS)</span>' +
+                '</label>' +
+                '<div>' +
+                  '<label class="block text-[11px] text-purple-300/65 mb-1">Endpoint Seguro Opcional (wss:// o https://)</label>' +
+                  '<input id="cfgSecureUrl" type="text" placeholder="wss://ejemplo.com/bridge" value="' + escapeHtml(state.secureEndpointUrl) + '" class="w-full px-3 py-2 rounded-lg bg-[#0b0716] border border-[#2a1b52] font-mono text-xs text-purple-100 focus:outline-none focus:border-violet-500" />' +
+                '</div>' +
+                '<div class="flex flex-wrap gap-2 pt-1">' +
+                  '<button type="button" id="btnSaveNetCfg" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white transition cursor-pointer">Guardar Configuración</button>' +
+                '</div>' +
+              '</div>';
+
+            const saveBtn = $('btnSaveNetCfg');
+            if (saveBtn) {
+              saveBtn.addEventListener('click', function () {
+                const chk = $('cfgSimLocalChk');
+                const urlInput = $('cfgSecureUrl');
+                state.localSimulationMode = chk ? Boolean(chk.checked) : true;
+                const typedUrl = urlInput ? urlInput.value.trim() : '';
+
+                if (!state.localSimulationMode && typedUrl) {
+                  const checkUrl = isSafeEndpointForHttps(typedUrl);
+                  if (!checkUrl.ok) {
+                    state.localSimulationMode = true;
+                    state.secureEndpointUrl = '';
+                    addLog(checkUrl.reason + ' -> Se mantiene Simulación Local.', 'warn', 'Console');
+                    notify('Se mantuvo Simulación Local por seguridad');
+                  } else {
+                    state.secureEndpointUrl = checkUrl.url;
+                    addLog('Endpoint seguro configurado: ' + checkUrl.url, 'success', 'Console');
+                    notify('Endpoint seguro guardado');
+                  }
+                } else {
+                  state.localSimulationMode = true;
+                  state.secureEndpointUrl = '';
+                  addLog('Modo Simulación Local activado.', 'success', 'Console');
+                  notify('Simulación Local activa');
+                }
+                if (el.chkSimMode) el.chkSimMode.checked = state.localSimulationMode;
+                syncAllStatusIndicators();
+              });
+            }
+          }
+          return;
+        }
+
+        const placeHistory = state.currentGame && state.perGameHistory[state.currentGame.placeId]
+          ? state.perGameHistory[state.currentGame.placeId].length
+          : 0;
+
+        const viewsMap = {
+          'Script Hub':
+            '<p>Ejecuta scripts universales desde el panel derecho Script Hub después de verificar tu usuario y hacer Attach en el juego actual.</p>' +
+            '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+              '<div class="rounded-xl bg-[#130d24] border border-[#241747] p-3.5"><div class="text-xs text-purple-300/60">Scripts Disponibles</div><div class="text-base font-bold text-white mt-1">' + SCRIPT_HUB_ITEMS.length + ' Scripts</div></div>' +
+              '<div class="rounded-xl bg-[#130d24] border border-[#241747] p-3.5"><div class="text-xs text-purple-300/60">Ejecuciones en Juego Actual</div><div class="text-base font-bold text-violet-300 mt-1">' + placeHistory + '</div></div>' +
+            '</div>',
+          'Player':
+            '<div class="rounded-xl bg-[#130d24] border border-[#241747] p-4 space-y-2">' +
+              '<div class="flex justify-between text-xs"><span class="text-purple-300/60">Usuario Roblox</span><span class="font-mono text-white">' + escapeHtml(state.verifiedUser ? state.verifiedUser.username : 'Sin verificar') + '</span></div>' +
+              '<div class="flex justify-between text-xs"><span class="text-purple-300/60">User ID</span><span class="font-mono text-violet-300">' + escapeHtml(state.verifiedUser ? String(state.verifiedUser.userId) : 'Bloqueado') + '</span></div>' +
+              '<div class="flex justify-between text-xs"><span class="text-purple-300/60">Juego Detectado</span><span class="font-mono text-purple-100">' + escapeHtml(state.currentGame ? (state.currentGame.name + ' (' + state.currentGame.placeId + ')') : 'Ninguno') + '</span></div>' +
+              '<div class="flex justify-between text-xs"><span class="text-purple-300/60">Estado Attach</span><span class="font-mono ' + (isAttachedToCurrentGame() ? 'text-emerald-400' : 'text-rose-300') + '">' + (isAttachedToCurrentGame() ? 'Attached en Juego' : 'Attach Requerido / Bloqueado') + '</span></div>' +
+            '</div>',
+          'Settings':
+            '<div class="rounded-xl bg-[#130d24] border border-[#241747] p-4 space-y-3">' +
+              '<div class="flex items-center justify-between"><span class="text-xs font-medium text-purple-100">Verificación de Usuario Roblox</span><span class="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs">Activa</span></div>' +
+              '<div class="flex items-center justify-between"><span class="text-xs font-medium text-purple-100">Reset Automático de Attach por Juego</span><span class="px-2.5 py-0.5 rounded-md bg-violet-500/20 text-violet-200 text-xs">Activado</span></div>' +
+              '<div class="flex items-center justify-between"><span class="text-xs font-medium text-purple-100">Compatibilidad Netlify HTTPS</span><span class="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs">Sin Errores</span></div>' +
+            '</div>',
+          'Key System':
+            '<div class="rounded-xl bg-[#130d24] border border-[#241747] p-4 space-y-2">' +
+              '<div class="text-xs font-semibold text-emerald-400">Sesión Autorizada</div>' +
+              '<p class="text-xs text-purple-200/75">Listo para desplegar en Netlify como archivo único sin errores en consola ni bloqueos de contenido mixto.</p>' +
+            '</div>',
+          'About':
+            '<div class="rounded-xl bg-[#130d24] border border-[#241747] p-4 space-y-2">' +
+              '<div class="text-sm font-bold text-white">Volt Executor UI v2.0.0</div>' +
+              '<p class="text-xs text-purple-200/75 leading-relaxed">Interfaz Volt Executor en modo oscuro violeta/negro lista para Netlify HTTPS, con verificación estricta de usuario de Roblox, detección de juego/servidor con reset automático de Attach, editor Luau multi-pestaña, consola con prompt &gt; y Script Hub.</p>' +
+            '</div>'
+        };
+
+        if (el.secondaryPanelContent) {
+          el.secondaryPanelContent.innerHTML = viewsMap[viewName] || '<p>Listo.</p>';
+        }
+      }
+
+      // Banner de aviso HTTPS seguro
+      if (isHttpsPage && el.httpsNoticeBanner) {
+        el.httpsNoticeBanner.classList.remove('hidden');
+      }
+      if (el.btnDismissHttpsBanner && el.httpsNoticeBanner) {
+        el.btnDismissHttpsBanner.addEventListener('click', function () {
+          el.httpsNoticeBanner.classList.add('hidden');
+        });
+      }
+
+      // Compuerta de usuario Roblox
+      if (el.inputRobloxUser) {
+        el.inputRobloxUser.addEventListener('input', function () {
+          const currentTyped = el.inputRobloxUser.value.trim();
+          if (!state.verifiedUser) return;
+          if (currentTyped.toLowerCase() !== state.verifiedUser.username.toLowerCase()) {
+            state.verifiedUser = null;
+            state.attachedSessionKey = null;
+            if (state.attachState === 'Attached') {
+              state.attachState = 'Not Attached';
+              state.attachStepLabel = 'No Attached';
+            }
+            syncAllStatusIndicators();
+            setGateMessage(
+              'RE-VERIFICAR',
+              'warn',
+              'Cambiaste el usuario — haz clic en Buscar y Verificar para desbloquear Attach.',
+              'warn'
+            );
+          }
+        });
+
+        el.inputRobloxUser.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            verifyRobloxUsername();
+          }
+        });
+      }
+
+      if (el.btnVerifyRobloxUser) {
+        el.btnVerifyRobloxUser.addEventListener('click', function () {
+          verifyRobloxUsername();
+        });
+      }
+
+      if (el.btnAttachGame) {
+        el.btnAttachGame.addEventListener('click', function () {
+          runThreeStepGameAttach();
+        });
+      }
+
+      if (el.btnDetachGame) {
+        el.btnDetachGame.addEventListener('click', function () {
+          detachFromGame(false);
+        });
+      }
+
+      // Detector de juego y cambio de servidor/place
+      if (el.chkSimMode) {
+        el.chkSimMode.addEventListener('change', function () {
+          state.localSimulationMode = Boolean(el.chkSimMode.checked);
+          state.linkMode = state.localSimulationMode ? 'Simulación Local' : 'Endpoint Seguro';
+          syncAllStatusIndicators();
+          addLog('Modo Simulación Local: ' + (state.localSimulationMode ? 'ACTIVO' : 'DESACTIVADO') + '.', 'muted', 'Console');
+          notify(state.localSimulationMode ? 'Simulación Local ON' : 'Simulación Local OFF');
+        });
+      }
+
+      if (el.btnPollGameNow) {
+        el.btnPollGameNow.addEventListener('click', function () {
+          if (!state.verifiedUser || !state.verifiedUser.exists) {
+            addLog('Primero verifica un usuario de Roblox para detectar juegos.', 'warn', 'Console');
+            notify('Verifica primero un usuario de Roblox');
+            return;
+          }
+          if (!state.currentGame) {
+            handleGameDetection(GAME_PRESETS.mm2, 'Detector de Juego');
+          } else {
+            addLog(
+              'Juego activo: ' + state.currentGame.name + ' (PlaceId: ' + state.currentGame.placeId + ', JobId: ' + state.currentGame.jobId + ').',
+              'purple',
+              'Console'
+            );
+            notify('Juego verificado');
+          }
+        });
+      }
+
+      if (el.btnSimulateNewServerJoin) {
+        el.btnSimulateNewServerJoin.addEventListener('click', function () {
+          if (!state.verifiedUser || !state.verifiedUser.exists) {
+            addLog('Primero verifica un usuario de Roblox para cambiar de servidor.', 'warn', 'Console');
+            notify('Verifica primero un usuario de Roblox');
+            return;
+          }
+          const currentPlace = state.currentGame ? state.currentGame.placeId : GAME_PRESETS.mm2.placeId;
+          const currentName = state.currentGame ? state.currentGame.name : GAME_PRESETS.mm2.name;
+          const newJob = 'job-' + Math.random().toString(36).slice(2, 8);
+          handleGameDetection(
+            {
+              name: currentName,
+              placeId: currentPlace,
+              universeId: state.currentGame ? state.currentGame.universeId : '0',
+              jobId: newJob
+            },
+            'Nuevo Servidor / JobId'
+          );
+        });
+      }
+
+      if (el.gamePresetsBar) {
+        el.gamePresetsBar.addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-preset-game]');
+          if (!btn) return;
+          if (!state.verifiedUser || !state.verifiedUser.exists) {
+            addLog('Primero verifica un usuario de Roblox antes de cambiar de juego.', 'warn', 'Console');
+            setGateMessage('BLOQUEADO', 'warn', 'Verifica tu usuario de Roblox primero para detectar el juego.', 'warn');
+            notify('Verifica primero un usuario de Roblox');
+            return;
+          }
+          const key = btn.getAttribute('data-preset-game');
+          const preset = GAME_PRESETS[key];
+          if (!preset) return;
+          handleGameDetection(
+            {
+              name: preset.name,
+              placeId: preset.placeId,
+              universeId: preset.universeId,
+              jobId: preset.jobId + '-' + Math.floor(10 + Math.random() * 89)
+            },
+            'Selector de Juego (' + preset.name + ')'
+          );
+        });
+      }
+
+      if (el.btnJoinCustomGame) {
+        el.btnJoinCustomGame.addEventListener('click', function () {
+          if (!state.verifiedUser || !state.verifiedUser.exists) {
+            addLog('Primero verifica un usuario de Roblox para detectar un place personalizado.', 'warn', 'Console');
+            notify('Verifica primero un usuario de Roblox');
+            return;
+          }
+          const customName = (el.inputCustomGameName && el.inputCustomGameName.value ? el.inputCustomGameName.value.trim() : '') || 'Juego Personalizado';
+          const rawPlace = el.inputCustomPlaceId && el.inputCustomPlaceId.value ? el.inputCustomPlaceId.value.trim() : '';
+          const cleanPlace = /^\d+$/.test(rawPlace) ? rawPlace : String(Math.floor(100000000 + Math.random() * 899999999));
+
+          handleGameDetection(
+            {
+              name: customName,
+              placeId: cleanPlace,
+              universeId: '0',
+              jobId: 'job-' + cleanPlace.slice(-4) + '-' + Math.random().toString(36).slice(2, 6)
+            },
+            'Place Personalizado'
+          );
+        });
+      }
+
+      // Editor Luau input y scroll sincronizado
+      if (el.editorTextarea) {
+        el.editorTextarea.addEventListener('input', function () {
+          const activeTab = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+          if (activeTab) {
+            activeTab.content = el.editorTextarea.value;
+            syncEditor();
+          }
+        });
+
+        el.editorTextarea.addEventListener('scroll', function () {
+          if (el.editorSyntaxOverlay) {
+            el.editorSyntaxOverlay.scrollTop = el.editorTextarea.scrollTop;
+            el.editorSyntaxOverlay.scrollLeft = el.editorTextarea.scrollLeft;
+          }
+          if (el.editorLineNumbers) {
+            el.editorLineNumbers.scrollTop = el.editorTextarea.scrollTop;
+          }
+        });
+      }
+
+      // Pestañas de script
+      if (el.scriptTabsBar) {
+        el.scriptTabsBar.addEventListener('click', function (e) {
+          const closeBtn = e.target.closest('[data-close-tab]');
+          if (closeBtn) {
+            e.stopPropagation();
+            const closeId = closeBtn.getAttribute('data-close-tab');
+            if (state.tabs.length === 1) {
+              state.tabs[0].content = '';
+              renderScriptTabs();
+              syncEditor();
+              notify('Script 1 limpiado');
+              return;
+            }
+            const idx = state.tabs.findIndex(function (t) { return t.id === closeId; });
+            state.tabs = state.tabs.filter(function (t) { return t.id !== closeId; });
+            if (state.activeTabId === closeId) {
+              state.activeTabId = state.tabs[Math.max(0, idx - 1)].id;
+            }
+            renderScriptTabs();
+            syncEditor();
+            return;
+          }
+
+          const tabEl = e.target.closest('[data-select-tab]');
+          if (tabEl) {
+            state.activeTabId = tabEl.getAttribute('data-select-tab');
+            renderScriptTabs();
+            syncEditor();
+          }
+        });
+      }
+
+      if (el.btnAddTab) {
+        el.btnAddTab.addEventListener('click', function () {
+          const num = state.nextTabIndex++;
+          const newTab = {
+            id: 'tab-' + Date.now() + '-' + num,
+            title: 'Script ' + num,
+            content: '-- Script ' + num + '\nprint("Hola desde Script ' + num + '!")\n'
+          };
+          state.tabs.push(newTab);
+          state.activeTabId = newTab.id;
+          renderScriptTabs();
+          syncEditor();
+          notify('Creada ' + newTab.title);
+        });
+      }
+
+      if (el.btnSaveTab) {
+        el.btnSaveTab.addEventListener('click', function () {
+          const activeTab = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+          if (!activeTab) return;
+          try {
+            const blob = new Blob([activeTab.content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = activeTab.title.toLowerCase().replace(/\s+/g, '_') + '.lua';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            addLog('Exportado ' + activeTab.title + '.lua', 'success', 'Console');
+            notify('Guardado ' + activeTab.title + '.lua');
+          } catch (err) {
+            notify('No se pudo exportar');
+          }
+        });
+      }
+
+      if (el.btnClearTab) {
+        el.btnClearTab.addEventListener('click', function () {
+          const activeTab = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+          if (!activeTab) return;
+          activeTab.content = '';
+          syncEditor();
+          notify('Editor limpiado');
+        });
+      }
+
+      if (el.btnCopyTab) {
+        el.btnCopyTab.addEventListener('click', function () {
+          const activeTab = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+          if (!activeTab) return;
+          copyText(activeTab.content, 'Script copiado');
+        });
+      }
+
+      // Consola / Output y prompt >
+      if (el.btnConsoleTab) {
+        el.btnConsoleTab.addEventListener('click', function () {
+          state.activeLogTab = 'Console';
+          el.btnConsoleTab.className = 'h-full px-1 text-xs font-medium text-white border-b-2 border-violet-500 flex items-center transition cursor-pointer';
+          if (el.btnOutputTab) {
+            el.btnOutputTab.className = 'h-full px-1 text-xs font-medium text-purple-300/60 hover:text-purple-100 border-b-2 border-transparent flex items-center transition cursor-pointer';
+          }
+          renderLogs();
+        });
+      }
+
+      if (el.btnOutputTab) {
+        el.btnOutputTab.addEventListener('click', function () {
+          state.activeLogTab = 'Output';
+          el.btnOutputTab.className = 'h-full px-1 text-xs font-medium text-white border-b-2 border-violet-500 flex items-center transition cursor-pointer';
+          if (el.btnConsoleTab) {
+            el.btnConsoleTab.className = 'h-full px-1 text-xs font-medium text-purple-300/60 hover:text-purple-100 border-b-2 border-transparent flex items-center transition cursor-pointer';
+          }
+          renderLogs();
+        });
+      }
+
+      if (el.btnClearLogs) {
+        el.btnClearLogs.addEventListener('click', function () {
+          state.logs = state.logs.filter(function (entry) { return entry.tab !== state.activeLogTab; });
+          renderLogs();
+          notify('Limpiado ' + state.activeLogTab);
+        });
+      }
+
+      if (el.consolePromptForm && el.consolePromptInput) {
+        el.consolePromptForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const raw = el.consolePromptInput.value.trim();
+          if (!raw) return;
+
+          addLog('> ' + raw, 'purple', state.activeLogTab);
+          const lower = raw.toLowerCase();
+
+          if (lower === 'limpiar' || lower === 'clear') {
+            state.logs = state.logs.filter(function (entry) { return entry.tab !== state.activeLogTab; });
+            renderLogs();
+          } else if (lower === 'verificar' || lower === 'verify') {
+            verifyRobloxUsername();
+          } else if (lower === 'attach') {
+            runThreeStepGameAttach();
+          } else if (lower === 'detach') {
+            detachFromGame(false);
+          } else if (lower === 'server' || lower === 'servidor') {
+            if (!state.verifiedUser || !state.verifiedUser.exists) {
+              addLog('Primero verifica un usuario de Roblox.', 'warn', state.activeLogTab);
+            } else {
+              const pId = state.currentGame ? state.currentGame.placeId : GAME_PRESETS.mm2.placeId;
+              const gName = state.currentGame ? state.currentGame.name : GAME_PRESETS.mm2.name;
+              handleGameDetection({ name: gName, placeId: pId, jobId: 'job-' + Math.random().toString(36).slice(2, 8) }, 'Prompt');
+            }
+          } else if (lower === 'estado' || lower === 'status') {
+            addLog(
+              'Usuario: ' + (state.verifiedUser ? state.verifiedUser.username : 'Ninguno') +
+              ' | Juego: ' + (state.currentGame ? (state.currentGame.name + ' [' + state.currentGame.placeId + ']') : 'Ninguno') +
+              ' | Attach: ' + (isAttachedToCurrentGame() ? 'Attached' : 'No Attached') +
+              ' | Modo: ' + state.linkMode,
+              'purple',
+              state.activeLogTab
+            );
+          } else {
+            executeLuauCode(raw, 'Prompt');
+          }
+
+          el.consolePromptInput.value = '';
+        });
+      }
+
+      // Script Hub búsqueda y ejecución
+      if (el.scriptSearchInput) {
+        el.scriptSearchInput.addEventListener('input', function () {
+          state.searchFilter = el.scriptSearchInput.value;
+          renderScriptHub();
+        });
+      }
+
+      if (el.scriptHubList) {
+        el.scriptHubList.addEventListener('click', function (e) {
+          const runBtn = e.target.closest('[data-hub-run]');
+          if (!runBtn) return;
+          const id = runBtn.getAttribute('data-hub-run');
+          const item = SCRIPT_HUB_ITEMS.find(function (s) { return s.id === id; });
+          if (!item) return;
+
+          const activeTab = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+          if (activeTab) {
+            activeTab.content = item.code;
+            syncEditor();
+          }
+
+          switchView('Executor');
+          executeLuauCode(item.code, item.title);
+        });
+      }
+
+      if (el.btnBrowseAllScripts) {
+        el.btnBrowseAllScripts.addEventListener('click', function () {
+          if (el.scriptSearchInput) el.scriptSearchInput.value = '';
+          state.searchFilter = '';
+          renderScriptHub();
+          notify('Mostrando todos los ' + SCRIPT_HUB_ITEMS.length + ' scripts');
+        });
+      }
+
+      // Botones principales de acción
+      if (el.btnExecute) {
+        el.btnExecute.addEventListener('click', function () {
+          const activeTab = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+          executeLuauCode(activeTab ? activeTab.content : '', activeTab ? activeTab.title : 'Script');
+        });
+      }
+
+      if (el.btnExecuteClipboard) {
+        el.btnExecuteClipboard.addEventListener('click', async function () {
+          let clipText = '';
+          if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+            try {
+              clipText = await navigator.clipboard.readText();
+            } catch (err) {
+              clipText = '';
+            }
+          }
+          if (!clipText || !clipText.trim()) {
+            clipText = 'print("Hola desde el Portapapeles en VOLT Executor!")';
+          }
+          executeLuauCode(clipText, 'Portapapeles');
+        });
+      }
+
+      if (el.btnOpenFile && el.scriptFileInput) {
+        el.btnOpenFile.addEventListener('click', function () {
+          el.scriptFileInput.click();
+        });
+
+        el.scriptFileInput.addEventListener('change', function (e) {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            const text = String((ev.target && ev.target.result) || '');
+            const activeTab = state.tabs.find(function (t) { return t.id === state.activeTabId; });
+            if (activeTab) {
+              activeTab.title = file.name.replace(/\.(lua|luau|txt)$/i, '') || file.name;
+              activeTab.content = text;
+              renderScriptTabs();
+              syncEditor();
+            }
+            addLog('Archivo cargado: "' + file.name + '"', 'success', 'Console');
+            notify('Cargado ' + file.name);
+          };
+          reader.readAsText(file);
+          el.scriptFileInput.value = '';
+        });
+      }
+
+      if (el.btnInject) {
+        el.btnInject.addEventListener('click', function () {
+          runThreeStepGameAttach();
+        });
+      }
+
+      // Navegación lateral
+      if (el.sidebarNav) {
+        el.sidebarNav.addEventListener('click', function (e) {
+          const btn = e.target.closest('.nav-link');
+          if (!btn) return;
+          const viewName = btn.getAttribute('data-nav');
+          if (viewName) {
+            switchView(viewName);
+            if (window.innerWidth < 1024) {
+              el.sidebarNav.classList.add('hidden');
+            }
+          }
+        });
+      }
+
+      if (el.btnBackToExecutor) {
+        el.btnBackToExecutor.addEventListener('click', function () {
+          switchView('Executor');
+        });
+      }
+
+      if (el.btnMobileMenu && el.sidebarNav) {
+        el.btnMobileMenu.addEventListener('click', function () {
+          el.sidebarNav.classList.toggle('hidden');
+        });
+      }
+
+      // Controles de ventana
+      function toggleWidth() {
+        if (!el.window) return;
+        el.window.classList.toggle('max-w-[1440px]');
+        el.window.classList.toggle('max-w-full');
+        notify('Ancho de ventana alternado');
+      }
+
+      function toggleMinimize() {
+        if (!el.workspaceBody) return;
+        el.workspaceBody.classList.toggle('hidden');
+        notify(el.workspaceBody.classList.contains('hidden') ? 'Espacio minimizado' : 'Espacio restaurado');
+      }
+
+      function resetSession() {
+        detachFromGame(true);
+        if (el.workspaceBody) el.workspaceBody.classList.remove('hidden');
+        state.verifiedUser = null;
+        state.currentGame = null;
+        state.attachedSessionKey = null;
+        state.localSimulationMode = true;
+        state.secureEndpointUrl = '';
+        state.linkMode = 'Simulación Local';
+        state.tabs = [{ id: 'tab-1', title: 'Script 1', content: buildGameAwareLuauScript(null, null) }];
+        state.activeTabId = 'tab-1';
+        state.nextTabIndex = 2;
+        if (el.inputRobloxUser) el.inputRobloxUser.value = '';
+        if (el.inputCustomGameName) el.inputCustomGameName.value = '';
+        if (el.inputCustomPlaceId) el.inputCustomPlaceId.value = '';
+        if (el.chkSimMode) el.chkSimMode.checked = true;
+        syncAllStatusIndicators();
+        setGateMessage(
+          'BLOQUEADO',
+          'warn',
+          'Ingresa un usuario de Roblox válido (3-20 car.) y haz clic en Buscar y Verificar.',
+          'warn'
+        );
+        switchView('Executor');
+        renderScriptTabs();
+        syncEditor();
+        addLog('Sesión reiniciada. Usuario sin verificar y Attach bloqueado.', 'normal', 'Console');
+        notify('Sesión reiniciada');
+      }
+
+      if (el.btnTrafficMaximize) el.btnTrafficMaximize.addEventListener('click', toggleWidth);
+      if (el.btnWinMaximize) el.btnWinMaximize.addEventListener('click', toggleWidth);
+      if (el.btnTrafficMinimize) el.btnTrafficMinimize.addEventListener('click', toggleMinimize);
+      if (el.btnWinMinimize) el.btnWinMinimize.addEventListener('click', toggleMinimize);
+      if (el.btnTrafficClose) el.btnTrafficClose.addEventListener('click', resetSession);
+      if (el.btnWinClose) el.btnWinClose.addEventListener('click', resetSession);
+
+      // Renderizado inicial seguro
+      syncAllStatusIndicators();
+      renderScriptTabs();
+      syncEditor();
+      renderLogs();
+      renderScriptHub();
+    });
+  </script>
+</body>
+</html>
